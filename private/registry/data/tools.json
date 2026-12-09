@@ -12,7 +12,11 @@
       "exportName": "JsonYamlConverter"
     },
     "contentId": "json-yaml-converter",
-    "tags": ["json", "yaml", "converter"],
+    "tags": [
+      "json",
+      "yaml",
+      "converter"
+    ],
     "metadata": {
       "notes": "Content exists; implementation pending."
     }
@@ -30,7 +34,13 @@
       "exportName": "GraphQLPersistedQueryHash"
     },
     "contentId": "graphql-persisted-query-hash",
-    "tags": ["graphql", "sha-256", "apollo", "persisted-query", "hash"],
+    "tags": [
+      "graphql",
+      "sha-256",
+      "apollo",
+      "persisted-query",
+      "hash"
+    ],
     "metadata": {
       "notes": "Content exists; implementation pending."
     }
@@ -48,7 +58,14 @@
       "exportName": "OtelTraceContextPropagator"
     },
     "contentId": "otel-trace-context-propagator",
-    "tags": ["opentelemetry", "w3c", "trace-context", "traceparent", "tracestate", "distributed-tracing"],
+    "tags": [
+      "opentelemetry",
+      "w3c",
+      "trace-context",
+      "traceparent",
+      "tracestate",
+      "distributed-tracing"
+    ],
     "metadata": {
       "notes": "Content exists; implementation pending."
     }
@@ -66,7 +83,13 @@
       "exportName": "EbpfTracepointSyntaxHelper"
     },
     "contentId": "ebpf-tracepoint-syntax-helper",
-    "tags": ["ebpf", "tracepoint", "linux", "observability", "c"],
+    "tags": [
+      "ebpf",
+      "tracepoint",
+      "linux",
+      "observability",
+      "c"
+    ],
     "metadata": {
       "notes": "Implementation and public content are complete."
     }
@@ -84,29 +107,41 @@
       "exportName": "PciDssComplianceGapAnalyzer"
     },
     "contentId": "pci-dss-compliance-gap-analyzer",
-    "tags": ["pci-dss", "security", "compliance", "audit", "payments"],
+    "tags": [
+      "pci-dss",
+      "security",
+      "compliance",
+      "audit",
+      "payments"
+    ],
     "metadata": {
       "notes": "Implementation and public content are complete."
     }
   },
   {
-  "id": "wasm-memory-layout-visualizer",
-  "slug": "wasm-memory-layout-visualizer",
-  "name": "WebAssembly Memory Layout Visualizer",
-  "description": "Inspect the memory layout of a WebAssembly module in your browser: declared memories, data segments, stack and heap metadata, and unclassified address ranges. The uploaded module is parsed but never executed.",
-  "categoryId": "developer-utilities",
+    "id": "wasm-memory-layout-visualizer",
+    "slug": "wasm-memory-layout-visualizer",
+    "name": "WebAssembly Memory Layout Visualizer",
+    "description": "Inspect the memory layout of a WebAssembly module in your browser: declared memories, data segments, stack and heap metadata, and unclassified address ranges. The uploaded module is parsed but never executed.",
+    "categoryId": "developer-utilities",
     "status": "ready",
     "visibility": "public",
-  "implementation": {
-    "module": "src/tools/wasm-memory-layout-visualizer/index.tsx",
-    "exportName": "WasmMemoryLayoutVisualizer"
+    "implementation": {
+      "module": "src/tools/wasm-memory-layout-visualizer/index.tsx",
+      "exportName": "WasmMemoryLayoutVisualizer"
+    },
+    "contentId": "wasm-memory-layout-visualizer",
+    "tags": [
+      "webassembly",
+      "wasm",
+      "memory",
+      "binary",
+      "parser"
+    ],
+    "metadata": {
+      "notes": "Public implementation, tests, tool content, and educational guide are complete."
+    }
   },
-  "contentId": "wasm-memory-layout-visualizer",
-  "tags": ["webassembly", "wasm", "memory", "binary", "parser"],
-  "metadata": {
-    "notes": "Public implementation, tests, tool content, and educational guide are complete."
-  }
-},
   {
     "id": "temporal-workflow-payload-viewer",
     "slug": "temporal-workflow-payload-viewer",
@@ -120,7 +155,14 @@
       "exportName": "TemporalWorkflowPayloadViewer"
     },
     "contentId": "temporal-workflow-payload-viewer",
-    "tags": ["temporal", "workflow", "payload", "protobuf", "base64", "developer-tools"],
+    "tags": [
+      "temporal",
+      "workflow",
+      "payload",
+      "protobuf",
+      "base64",
+      "developer-tools"
+    ],
     "metadata": {
       "notes": "Implementation and public content are being prepared."
     }
@@ -129,7 +171,8 @@
     "id": "iso27001-control-mapping-checker",
     "slug": "iso27001-control-mapping-checker",
     "name": "ISO 27001 Control Mapping Checker",
-    "description": "Map policies to all 93 ISO 27001:2022 Annex A controls, assess applicability, track implementation, and export a draft Statement of Applicability.",    "categoryId": "developer-utilities",
+    "description": "Map policies to all 93 ISO 27001:2022 Annex A controls, assess applicability, track implementation, and export a draft Statement of Applicability.",
+    "categoryId": "developer-utilities",
     "status": "ready",
     "visibility": "public",
     "implementation": {
@@ -137,9 +180,67 @@
       "exportName": "Iso27001ControlMappingChecker"
     },
     "contentId": "iso27001-control-mapping-checker",
-    "tags": ["iso-27001", "security", "compliance", "audit", "risk-management"],
+    "tags": [
+      "iso-27001",
+      "security",
+      "compliance",
+      "audit",
+      "risk-management"
+    ],
     "metadata": {
       "notes": "Browser-only Annex A control mapping, applicability assessment, and SoA export tool. Implementation complete; published and publicly available."
+    }
+  },
+  {
+    "id": "azure-rbac-role-permission-matrix",
+    "slug": "azure-rbac-role-permission-matrix",
+    "name": "Azure RBAC Role Permission Matrix",
+    "description": "Paste an Azure role definition JSON to compute the effective permission matrix. Interprets Actions, NotActions, DataActions, and NotDataActions with wildcard support, shows how exclusions override grants, probes individual permissions, and exports the matrix as CSV or JSON. Browser-only, no network.",
+    "categoryId": "developer-utilities",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/azure-rbac-role-permission-matrix/index.tsx",
+      "exportName": "AzureRbacRolePermissionMatrix"
+    },
+    "contentId": "azure-rbac-role-permission-matrix",
+    "tags": [
+      "azure",
+      "rbac",
+      "iam",
+      "security",
+      "cloud",
+      "entra",
+      "permissions"
+    ],
+    "metadata": {
+      "notes": "Step 9 insertion. Browser-only role definition auditor. v1 defers two-role diff and YAML/Monaco. Implementation, tests, and public content complete."
+    }
+  },
+  {
+    "id": "nats-subject-permission-tester",
+    "slug": "nats-subject-permission-tester",
+    "name": "NATS Subject Permission Tester",
+    "description": "Paste a NATS user\\u2019s publish/subscribe allow and deny subject patterns plus candidate subjects, and compute an allow/deny/no-match matrix per subject using NATS wildcard semantics (* and >). Browser-only; no network.",
+    "categoryId": "developer-utilities",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/nats-subject-permission-tester/index.tsx",
+      "exportName": "NatsSubjectPermissionTester"
+    },
+    "contentId": "nats-subject-permission-tester",
+    "tags": [
+      "nats",
+      "messaging",
+      "acl",
+      "permissions",
+      "subject",
+      "wildcard",
+      "developer-tools"
+    ],
+    "metadata": {
+      "notes": "Published. Browser-only NATS subject permission tester. v1 uses line-oriented textarea (no Monaco). Tests + content complete."
     }
   }
 ]

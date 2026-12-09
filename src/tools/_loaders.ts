@@ -1,4 +1,4 @@
-﻿import type { ComponentType } from "react";
+import type { ComponentType } from "react";
 
 export type ToolModuleLoader = () => Promise<{ default: ComponentType }>;
 
@@ -11,4 +11,6 @@ export const toolLoaders: Record<string, ToolModuleLoader> = {
   "wasm-memory-layout-visualizer": () => import("./wasm-memory-layout-visualizer/index"),
     "temporal-workflow-payload-viewer": () => import("./temporal-workflow-payload-viewer/index"),
   "iso27001-control-mapping-checker": () => import("./iso27001-control-mapping-checker/index"),
+  "azure-rbac-role-permission-matrix": () => import("./azure-rbac-role-permission-matrix/index"),
+  "nats-subject-permission-tester": () => import("./nats-subject-permission-tester/index"),
 };

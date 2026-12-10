@@ -239,8 +239,161 @@
       "wildcard",
       "developer-tools"
     ],
-    "metadata": {
+"metadata": {
       "notes": "Published. Browser-only NATS subject permission tester. v1 uses line-oriented textarea (no Monaco). Tests + content complete."
+    }
+  },
+  {
+    "id": "wasm-module-inspector-browser",
+    "slug": "wasm-module-inspector-browser",
+    "name": "WASM Module Inspector",
+    "description": "Drop a .wasm binary to inspect its structure in the browser: header magic/version, section table with byte ranges, per-section summaries, and structural diagnostics for overruns, duplicate sections, and truncated headers. Exports the full report as JSON. No execution, no network.",
+    "categoryId": "developer-utilities",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/wasm-module-inspector-browser/index.tsx",
+      "exportName": "WasmModuleInspectorBrowser"
+    },
+    "contentId": "wasm-module-inspector-browser",
+    "tags": [
+      "wasm",
+      "webassembly",
+      "binary",
+      "inspection",
+      "sections",
+      "developer-tools"
+    ],
+"metadata": {
+      "notes": "Published. Browser-only WASM binary structure inspector. Local from-scratch parser (no third-party dep). v1 defers Monaco and .wat disassembly. Tests + browser + content complete."
+    }
+  },
+  {
+    "id": "ebpf-map-structure-generator",
+    "slug": "ebpf-map-structure-generator",
+    "name": "eBPF Map Structure Generator",
+    "description": "Generate eBPF map structure declarations from a JSON spec: libbpf SEC(\".maps\") declarations, legacy bpf_map_def initializers, and a normalized JSON report. Validates identifiers, max_entries bounds, duplicate names, and map types. Runs fully in the browser; no network, no execution.",
+    "categoryId": "developer-utilities",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/ebpf-map-structure-generator/index.tsx",
+      "exportName": "EbpfMapStructureGenerator"
+    },
+    "contentId": "ebpf-map-structure-generator",
+    "tags": [
+      "ebpf",
+      "bpf",
+      "linux",
+      "kernel",
+      "maps",
+      "codegen",
+      "developer-tools"
+    ],
+    "metadata": {
+      "notes": "Step 9. Local from-scratch parser/generator (no third-party dep). Testing/private until browser verified on localhost. v1 defers Monaco, YAML input, line-shorthand spec."
+    }
+  },
+  {
+    "id": "flatbuffers-schema-to-json",
+    "slug": "flatbuffers-schema-to-json",
+    "name": "FlatBuffers \u2192 JSON Schema Converter",
+    "description": "Convert a FlatBuffers (.fbs) schema into a JSON Schema (draft 2020-12) document plus a sample JSON instance. Parses tables, structs, enums, unions, vectors, namespaces, and attributes entirely in your browser with no network calls.",
+    "categoryId": "data-conversion",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/flatbuffers-schema-to-json/index.tsx",
+      "exportName": "FlatbuffersSchemaToJson"
+    },
+    "contentId": "flatbuffers-schema-to-json",
+    "tags": [
+      "flatbuffers",
+      "fbs",
+      "json-schema",
+      "codegen",
+      "data-conversion",
+      "developer-tools"
+    ],
+"metadata": {
+      "notes": "Step 9. Local from-scratch .fbs parser and JSON Schema generator (no third-party dep). Testing/private until browser verified on localhost. v1 defers Monaco, rpc_service, fixed arrays, and include resolution."
+    }
+  },
+  {
+    "id": "soc2-trust-services-audit-checklist",
+    "slug": "soc2-trust-services-audit-checklist",
+    "name": "SOC 2 Trust Services Criteria Readiness Checklist",
+    "description": "Interactive SOC 2 Trust Services Criteria readiness checklist. Select the applicable categories (Security is mandatory), assess each criterion's applicability and readiness, record evidence notes, review gaps, and export checklist CSV, summary CSV, and a project JSON \u2014 all in your browser with no network calls.",
+    "categoryId": "developer-utilities",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/soc2-trust-services-audit-checklist/index.tsx",
+      "exportName": "Soc2TrustServicesAuditChecklist"
+    },
+    "contentId": "soc2-trust-services-audit-checklist",
+    "tags": [
+      "soc2",
+      "trust-services",
+      "audit",
+      "compliance",
+      "checklist",
+      "developer-tools"
+    ],
+    "metadata": {
+      "notes": "Step 9. Browser-only readiness checklist. No third-party deps (CSV/JSON export only; PDF deferred). Testing/private until browser verified on localhost."
+    }
+  },
+  {
+    "id": "bazel-buildfile-linter-formatter",
+    "slug": "bazel-buildfile-linter-formatter",
+    "name": "Bazel BUILD File Linter & Formatter",
+    "description": "Browser-based linter and formatter for Bazel BUILD, WORKSPACE, and .bzl files. Paste a file to detect style issues (load ordering, sorted load symbols, duplicate loads, trailing commas, quoting, glob sorting, name-first attribute order) and reformat calls to canonical or compact style. All processing runs locally with no network calls.",
+    "categoryId": "developer-utilities",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/bazel-buildfile-linter-formatter/index.tsx",
+      "exportName": "BazelBuildfileLinterFormatter"
+    },
+    "contentId": "bazel-buildfile-linter-formatter",
+    "tags": [
+      "bazel",
+      "build",
+      "starlark",
+      "linter",
+      "formatter",
+      "buildifier",
+      "developer-tools"
+    ],
+"metadata": {
+      "notes": "Step 9. Browser-only linter + formatter. Depends on prismjs (+@types/prismjs) for syntax highlighting only; all lint/format logic is local. Testing/private until browser verified on localhost."
+    }
+  },
+  {
+    "id": "nutanix-ahv-cluster-calculator",
+    "slug": "nutanix-ahv-cluster-calculator",
+    "name": "Nutanix AHV Cluster Calculator",
+    "description": "Browser-based sizing calculator for Nutanix AHV clusters. Enter VM workload inputs to compute required nodes, cluster raw and usable storage, CPU/RAM/storage headroom, RF/EC resiliency feasibility, and N+1/N+2 availability. All processing runs locally with no network calls.",
+    "categoryId": "developer-utilities",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/nutanix-ahv-cluster-calculator/index.tsx",
+      "exportName": "NutanixAhvClusterCalculator"
+    },
+    "contentId": "nutanix-ahv-cluster-calculator",
+    "tags": [
+      "nutanix",
+      "ahv",
+      "cluster",
+      "sizing",
+      "calculator",
+      "hypervisor",
+      "developer-tools"
+    ],
+    "metadata": {
+      "notes": "Step 9. Browser-only cluster sizing calculator. Depends on mathjs for TB-safe arithmetic and recharts for the utilization chart; both are lazy-loaded in the tool chunk. Testing/private until browser verified on localhost."
     }
   }
 ]

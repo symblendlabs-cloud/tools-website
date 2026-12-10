@@ -27,6 +27,7 @@ import { toolLoaders } from "../../tools/_loaders";
 const PREVIEW_TOOL_IDS = [
   "json-yaml-converter",
   "iso27001-control-mapping-checker",
+  "wasm-module-inspector-browser",
 ] as const;
 
 type PreviewToolId = (typeof PREVIEW_TOOL_IDS)[number];
@@ -37,6 +38,7 @@ type PreviewToolId = (typeof PREVIEW_TOOL_IDS)[number];
 const PREVIEW_COMPONENTS: Record<PreviewToolId, LazyExoticComponent<ComponentType>> = {
   "json-yaml-converter": lazy(toolLoaders["json-yaml-converter"]!),
   "iso27001-control-mapping-checker": lazy(toolLoaders["iso27001-control-mapping-checker"]!),
+  "wasm-module-inspector-browser": lazy(toolLoaders["wasm-module-inspector-browser"]!),
 };
 
 function isPreviewToolId(id: string | undefined): id is PreviewToolId {

@@ -1,0 +1,2088 @@
+﻿
+========== ROUTE FILES ==========
+
+Name              Length
+----              ------
+about.tsx           1935
+categories.tsx      2081
+category.tsx        2962
+contact.tsx         2886
+guide.tsx           2750
+guides.tsx          2540
+not-found.tsx       1898
+privacy.tsx        16206
+terms.tsx          13967
+tool.tsx            8658
+tools.tsx           1588
+_index.tsx          5075
+__dev-preview.tsx   2001
+
+
+
+
+--- D:\ad sense\Tech\tools-website\src\app\routes\about.tsx ---
+import { Container } from "../../ui/container";
+import { PageHeader } from "../../ui/page-header";
+import { Breadcrumbs, type BreadcrumbItem } from "../../ui/breadcrumbs";
+import { buildPageMeta } from "../seo/site-meta";
+import type { Route } from "./+types/about";
+
+export function meta({}: Route.MetaArgs) {
+  return buildPageMeta({
+    title: "About",
+    description: "About Chifral, a collection of practical browser-based technology tools.",
+    path: "/about",
+  });
+}
+
+export default function AboutPage() {
+  const breadcrumbs: BreadcrumbItem[] = [
+    { label: "Home", to: "/" },
+    { label: "About" },
+  ];
+
+  return (
+    <main>
+      <Container className="py-10 sm:py-14">
+        <Breadcrumbs items={breadcrumbs} />
+
+        <div className="mt-6 max-w-3xl">
+          <PageHeader
+            title="About"
+            description="A collection of practical browser-based tools for anyone working with technology."
+          />
+
+          <div className="mt-8 space-y-4 text-base text-muted-foreground">
+            <p>
+              Chifral brings together practical technology tools designed for
+              anyone who wants to work with, understand, or explore technology.
+              The tools are designed to process inputs in your browser. Processing and data handling may vary by tool. No account is required.
+            </p>
+            <p>
+              Whether you are learning, working professionally, or solving a
+              specific technical problem, the tools aim to make tasks clearer
+              and easier. They work on any modern browser.
+            </p>
+            <p>
+              The platform is actively being developed. New tools are added as
+              they become available, and existing tools are refined based on
+              real usage.
+            </p>
+          </div>
+        </div>
+      </Container>
+    </main>
+  );
+}
+
+--- D:\ad sense\Tech\tools-website\src\app\routes\categories.tsx ---
+import { getAllCategories } from "../../../private/integration/load-site-content";
+import { Container } from "../../ui/container";
+import { PageHeader } from "../../ui/page-header";
+import { Breadcrumbs, type BreadcrumbItem } from "../../ui/breadcrumbs";
+import { CategoryCard } from "../../ui/category-card";
+import { EmptyState } from "../../ui/empty-state";
+import { buildPageMeta } from "../seo/site-meta";
+import type { Route } from "./+types/categories";
+
+export async function loader() {
+  const categories = await getAllCategories();
+  return { categories };
+}
+
+export function meta({}: Route.MetaArgs) {
+  return buildPageMeta({
+    title: "Categories",
+    description: "Browse all tool categories available on the platform.",
+    path: "/categories",
+  });
+}
+
+export default function CategoriesDirectory({ loaderData }: Route.ComponentProps) {
+  const { categories } = loaderData;
+
+  const breadcrumbs: BreadcrumbItem[] = [
+    { label: "Home", to: "/" },
+    { label: "Categories" },
+  ];
+
+  return (
+    <main>
+      <Container className="py-10 sm:py-14">
+        <Breadcrumbs items={breadcrumbs} />
+
+        <div className="mt-6">
+          <PageHeader
+            title="Categories"
+            description="Browse tools grouped by category. Each category contains its own collection of browser-based utilities."
+          />
+        </div>
+
+        <div className="mt-10">
+          {categories.length === 0 ? (
+            <EmptyState
+              title="No categories available yet"
+              description="We are preparing the first set of categories. They will appear here as tools become available."
+            />
+          ) : (
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {categories.map((category) => (
+                <li key={category.id} className="h-full">
+                  <CategoryCard category={category} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Container>
+    </main>
+  );
+}
+
+--- D:\ad sense\Tech\tools-website\src\app\routes\category.tsx ---
+import {
+  getCategoryBySlug,
+  getAllTools,
+} from "../../../private/integration/load-site-content";
+import { Container } from "../../ui/container";
+import { PageHeader } from "../../ui/page-header";
+import { Breadcrumbs, type BreadcrumbItem } from "../../ui/breadcrumbs";
+import { ToolGrid } from "../../ui/tool-grid";
+import { EmptyState } from "../../ui/empty-state";
+import { buildPageMeta, canonicalUrl } from "../seo/site-meta";
+import type { Route } from "./+types/category";
+
+export async function loader({ params }: Route.LoaderArgs) {
+  const category = await getCategoryBySlug(params.slug);
+  if (!category) {
+    throw new Response("Category not found", { status: 404 });
+  }
+  const allTools = await getAllTools();
+  const tools = allTools.filter((t) => t.categoryId === category.id);
+  return { category, tools };
+}
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  if (!loaderData) {
+    return [{ title: "Category not found" }, { name: "robots", content: "noindex, nofollow" }];
+  }
+  const homeUrl = canonicalUrl("/");
+  const categoriesUrl = canonicalUrl("/categories/");
+  const categoryUrl = canonicalUrl(`/categories/${loaderData.category.slug}/`);
+
+  const jsonLd =
+    homeUrl && categoriesUrl && categoryUrl
+      ? {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: homeUrl },
+            { "@type": "ListItem", position: 2, name: "Categories", item: categoriesUrl },
+            {
+              "@type": "ListItem",
+              position: 3,
+              name: loaderData.category.name,
+              item: categoryUrl,
+            },
+          ],
+        }
+      : null;
+
+  return buildPageMeta({
+    title: `${loaderData.category.name} Tools`,
+    description: loaderData.category.description,
+    path: `/categories/${loaderData.category.slug}/`,
+    ...(jsonLd ? { jsonLd } : {}),
+  });
+}
+
+export default function CategoryPage({ loaderData }: Route.ComponentProps) {
+  const { category, tools } = loaderData;
+
+  const breadcrumbs: BreadcrumbItem[] = [
+    { label: "Home", to: "/" },
+    { label: "Categories", to: "/categories/" },
+    { label: category.name },
+  ];
+
+  return (
+    <main>
+      <Container className="py-10 sm:py-14">
+        <Breadcrumbs items={breadcrumbs} />
+
+        <div className="mt-6">
+          <PageHeader title={category.name} description={category.description} />
+        </div>
+
+        <div className="mt-10">
+          {tools.length === 0 ? (
+            <EmptyState
+              title="No tools in this category yet"
+              description="We are preparing tools for this category. They will appear here as they become available."
+            />
+          ) : (
+            <ToolGrid tools={tools} />
+          )}
+        </div>
+      </Container>
+    </main>
+  );
+}
+
+--- D:\ad sense\Tech\tools-website\src\app\routes\contact.tsx ---
+import { Container } from "../../ui/container";
+import { PageHeader } from "../../ui/page-header";
+import { Breadcrumbs, type BreadcrumbItem } from "../../ui/breadcrumbs";
+import { buildPageMeta } from "../seo/site-meta";
+import type { Route } from "./+types/contact";
+
+export function meta({}: Route.MetaArgs) {
+  return buildPageMeta({
+    title: "Contact",
+    description: "Contact information for the tools platform.",
+    path: "/contact",
+  });
+}
+
+export default function ContactPage() {
+  const breadcrumbs: BreadcrumbItem[] = [
+    { label: "Home", to: "/" },
+    { label: "Contact" },
+  ];
+
+  return (
+    <main>
+      <Container className="py-10 sm:py-14">
+        <Breadcrumbs items={breadcrumbs} />
+
+        <div className="mt-6 max-w-2xl">
+          <PageHeader
+            title="Contact"
+            description="How to reach us."
+          />
+
+          <div className="mt-8 space-y-6 text-base text-muted-foreground">
+            <section aria-labelledby="website-support-heading">
+              <h2
+                id="website-support-heading"
+                className="text-lg font-semibold text-foreground"
+              >
+                Website Support
+              </h2>
+              <p className="mt-3">
+                Having trouble using a tool, found an incorrect result, or
+                noticed a problem with the website? We welcome reports about:
+              </p>
+              <ul className="mt-3 list-disc space-y-1 pl-6">
+                <li>Broken tools or controls that do not respond</li>
+                <li>Incorrect or unexpected results from a tool</li>
+                <li>Technical issues with the website itself</li>
+                <li>General feedback about the website</li>
+              </ul>
+            </section>
+
+            <section aria-labelledby="contact-email-heading">
+              <h2
+                id="contact-email-heading"
+                className="text-lg font-semibold text-foreground"
+              >
+                How to reach us
+              </h2>
+              <p className="mt-3">
+                For bug reports, technical issues, suggestions, or general
+                website feedback, contact us at{" "}
+                <a
+                  href="mailto:symblend.labs@gmail.com"
+                  className="text-primary underline decoration-primary/40 underline-offset-2 hover:text-primary-hover hover:decoration-primary-hover"
+                >
+                  symblend.labs@gmail.com
+                </a>
+                .
+              </p>
+              <p className="mt-3">
+                Please include the tool name and a brief description of the
+                issue so we can investigate it.
+              </p>
+            </section>
+          </div>
+        </div>
+      </Container>
+    </main>
+  );
+}
+
+--- D:\ad sense\Tech\tools-website\src\app\routes\guide.tsx ---
+import { getArticleById } from "../../../private/integration/load-site-content";
+import { Container } from "../../ui/container";
+import { PageHeader } from "../../ui/page-header";
+import { Breadcrumbs, type BreadcrumbItem } from "../../ui/breadcrumbs";
+import { buildPageMeta, canonicalUrl } from "../seo/site-meta";
+import type { Route } from "./+types/guide";
+
+export async function loader({ params }: Route.LoaderArgs) {
+  const article = await getArticleById(params.id);
+
+  if (!article) {
+    throw new Response("Guide not found", { status: 404 });
+  }
+
+  return { article };
+}
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  if (!loaderData) {
+    return [
+      { title: "Guide not found" },
+      { name: "robots", content: "noindex, nofollow" },
+    ];
+  }
+
+  const article = {
+    "@type": "Article",
+    headline: loaderData.article.title,
+    description: loaderData.article.description,
+  };
+
+  const homeUrl = canonicalUrl("/");
+  const guidesUrl = canonicalUrl("/guides/");
+  const guideUrl = canonicalUrl(`/guides/${loaderData.article.id}/`);
+
+  const jsonLd =
+    homeUrl && guidesUrl && guideUrl
+      ? {
+          "@context": "https://schema.org",
+          "@graph": [
+            article,
+            {
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                { "@type": "ListItem", position: 1, name: "Home", item: homeUrl },
+                { "@type": "ListItem", position: 2, name: "Guides", item: guidesUrl },
+                { "@type": "ListItem", position: 3, name: loaderData.article.title, item: guideUrl },
+              ],
+            },
+          ],
+        }
+      : { "@context": "https://schema.org", ...article };
+
+  return buildPageMeta({
+    title: loaderData.article.title,
+    description: loaderData.article.description,
+    path: `/guides/${loaderData.article.id}/`,
+    type: "article",
+    jsonLd,
+  });
+}
+
+export default function GuidePage({ loaderData }: Route.ComponentProps) {
+  const { article } = loaderData;
+
+  const breadcrumbs: BreadcrumbItem[] = [
+    { label: "Home", to: "/" },
+    { label: "Guides", to: "/guides/" },
+    { label: article.title },
+  ];
+
+  return (
+    <main>
+      <Container className="py-10 sm:py-14">
+        <Breadcrumbs items={breadcrumbs} />
+
+        <div className="mt-6">
+          <PageHeader
+            title={article.title}
+            description={article.description}
+          />
+        </div>
+
+        <article className="mt-10 max-w-3xl">
+          <div
+            className="guide-prose"
+            dangerouslySetInnerHTML={{ __html: article.body }}
+          />
+        </article>
+      </Container>
+    </main>
+  );
+}
+
+--- D:\ad sense\Tech\tools-website\src\app\routes\guides.tsx ---
+import { Link } from "react-router";
+import { getAllArticles } from "../../../private/integration/load-site-content";
+import { Container } from "../../ui/container";
+import { PageHeader } from "../../ui/page-header";
+import { Breadcrumbs, type BreadcrumbItem } from "../../ui/breadcrumbs";
+import { EmptyState } from "../../ui/empty-state";
+import { buildPageMeta } from "../seo/site-meta";
+import type { Route } from "./+types/guides";
+
+export async function loader() {
+  const articles = await getAllArticles();
+  return { articles };
+}
+
+export function meta({}: Route.MetaArgs) {
+  return buildPageMeta({
+    title: "Guides",
+    description:
+      "Technical guides and educational articles for developers and IT professionals.",
+    path: "/guides",
+  });
+}
+
+export default function GuidesDirectory({ loaderData }: Route.ComponentProps) {
+  const { articles } = loaderData;
+
+  const breadcrumbs: BreadcrumbItem[] = [
+    { label: "Home", to: "/" },
+    { label: "Guides" },
+  ];
+
+  return (
+    <main>
+      <Container className="py-10 sm:py-14">
+        <Breadcrumbs items={breadcrumbs} />
+
+        <div className="mt-6">
+          <PageHeader
+            title="Guides"
+            description="Technical guides and educational articles to help you get the most out of browser-based tools."
+          />
+        </div>
+
+        <div className="mt-10">
+          {articles.length === 0 ? (
+            <EmptyState
+              title="No guides available yet"
+              description="We are preparing technical guides. They will appear here as they become available."
+            />
+          ) : (
+            <ul className="space-y-4">
+              {articles.map((article) => (
+                <li key={article.id}>
+                  <Link
+                    to={`/guides/${article.id}/`}
+                    className="group block rounded-lg border border-border bg-surface p-6 no-underline transition-colors hover:border-border-strong hover:bg-surface-elevated"
+                  >
+                    <h2 className="text-lg font-semibold text-foreground group-hover:text-primary transition-colors">
+                      {article.title}
+                    </h2>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {article.description}
+                    </p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Container>
+    </main>
+  );
+}
+
+--- D:\ad sense\Tech\tools-website\src\app\routes\not-found.tsx ---
+import { Link } from "react-router";
+import { Container } from "../../ui/container";
+import { PageHeader } from "../../ui/page-header";
+import { buildPageMeta } from "../seo/site-meta";
+import type { Route } from "./+types/not-found";
+
+export function meta({}: Route.MetaArgs) {
+  return buildPageMeta({
+    title: "Page not found",
+    description: "The requested page could not be found.",
+    path: "/404",
+    robots: "noindex, nofollow",
+  });
+}
+
+export default function NotFound() {
+  return (
+    <main>
+      <Container className="py-20 sm:py-28 lg:py-32">
+        <div className="mx-auto max-w-2xl">
+          <p className="text-sm font-medium uppercase tracking-wider text-primary">
+            404
+          </p>
+          <div className="mt-4">
+            <PageHeader
+              title="Page not found"
+              description="The page you are looking for may have moved, been removed, or never existed. Check the URL, or head back to a known page using the links below."
+            />
+          </div>
+
+          <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Link
+              to="/tools/"
+              className="inline-flex items-center justify-center rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground no-underline transition-colors hover:bg-primary-hover focus-visible:bg-primary-hover"
+            >
+              Explore tools
+            </Link>
+            <Link
+              to="/"
+              className="inline-flex items-center justify-center rounded-md border border-border bg-surface px-5 py-2.5 text-sm font-medium text-foreground no-underline transition-colors hover:border-border-strong hover:bg-surface-muted"
+            >
+              Go to homepage
+            </Link>
+          </div>
+        </div>
+      </Container>
+    </main>
+  );
+}
+
+--- D:\ad sense\Tech\tools-website\src\app\routes\privacy.tsx ---
+import { Container } from "../../ui/container";
+import { PageHeader } from "../../ui/page-header";
+import { Breadcrumbs, type BreadcrumbItem } from "../../ui/breadcrumbs";
+import { buildPageMeta } from "../seo/site-meta";
+import type { Route } from "./+types/privacy";
+
+export function meta({}: Route.MetaArgs) {
+  return buildPageMeta({
+    title: "Privacy Policy",
+    description: "Chifral's privacy policy regarding website data, browser-based tools, and third-party services.",
+    path: "/privacy",
+  });
+}
+
+interface SectionHeadingProps {
+  id: string;
+  children: string;
+}
+
+function SectionHeading({ id, children }: SectionHeadingProps) {
+  return (
+    <h2
+      id={id}
+      className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl mt-10 mb-4"
+    >
+      {children}
+    </h2>
+  );
+}
+
+export default function PrivacyPage() {
+  const breadcrumbs: BreadcrumbItem[] = [
+    { label: "Home", to: "/" },
+    { label: "Privacy" },
+  ];
+
+  return (
+    <main>
+      <Container className="py-10 sm:py-14">
+        <Breadcrumbs items={breadcrumbs} />
+
+        <div className="mt-6 max-w-3xl">
+          <PageHeader
+            title="Privacy Policy"
+            description="Last updated: November 13, 2026"
+          />
+
+          <div className="mt-8 space-y-4 text-base text-muted-foreground leading-relaxed">
+            <p>
+              Chifral respects your privacy. This Privacy Policy explains how
+              information may be handled when you visit or use the Chifral
+              website and its browser-based tools.
+            </p>
+            <p>
+              Chifral is independently operated by an individual and provides
+              browser-based utilities for general and professional use.
+            </p>
+            <p>
+              This Privacy Policy describes Chifral's information practices.
+              Reading this policy or using the website does not automatically
+              constitute consent to optional cookies, analytics, or advertising.
+              Where applicable law requires consent, it will be requested
+              separately through an appropriate mechanism as described below.
+            </p>
+
+            <SectionHeading id="information-collect">
+              1. Information We Collect
+            </SectionHeading>
+            <p>
+              Chifral does not require user accounts or registration to use its
+              tools.
+            </p>
+            <p>
+              Depending on how you access the website, the following information
+              may be processed:
+            </p>
+            <ul className="list-disc pl-6 space-y-1">
+              <li>Basic technical information associated with website requests.</li>
+              <li>Browser and device information.</li>
+              <li>Website performance and usage metrics.</li>
+              <li>Information voluntarily provided when contacting us.</li>
+            </ul>
+            <p>
+              This information may be processed for the following purposes:
+            </p>
+            <ul className="list-disc pl-6 space-y-1">
+              <li>Delivering, operating, and maintaining Chifral.</li>
+              <li>Maintaining website security and preventing abuse.</li>
+              <li>Understanding website performance and usage.</li>
+              <li>Diagnosing technical errors and improving reliability.</li>
+              <li>Responding to messages, support requests, and privacy requests.</li>
+            </ul>
+            <p>
+              We do not intentionally request personal information to operate
+              the browser-based tools.
+            </p>
+
+            <SectionHeading id="tool-processing">
+              2. Browser-Based Tool Processing
+            </SectionHeading>
+            <p>
+              Chifral is designed to provide browser-based utilities. Where a
+              tool performs processing entirely within your browser, the input
+              and output are processed locally on your device and are not
+              transmitted to Chifral's application servers for that operation.
+            </p>
+            <p>
+              However, processing may vary depending on the individual tool and
+              its implementation. You should review the functionality of a tool
+              before entering confidential, sensitive or personal information.
+            </p>
+            <p>
+              You remain responsible for the information you enter and the
+              outputs you generate.
+            </p>
+
+            <SectionHeading id="hosting-infrastructure">
+              3. Website Hosting and Infrastructure
+            </SectionHeading>
+            <p>
+              Chifral is hosted using Cloudflare Pages. Cloudflare provides
+              website delivery, hosting infrastructure and related technical
+              services.
+            </p>
+            <p>
+              As part of providing these services, Cloudflare may process
+              technical information associated with website requests, security,
+              network delivery and infrastructure operations. Such processing is
+              subject to Cloudflare's applicable privacy policies and service
+              terms.
+            </p>
+            <p>
+              Cloudflare Privacy Policy:{" "}
+              <a
+                href="https://www.cloudflare.com/privacypolicy/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                https://www.cloudflare.com/privacypolicy/
+              </a>
+            </p>
+
+            <SectionHeading id="google-tag-manager">
+              4. Google Tag Manager
+            </SectionHeading>
+            <p>
+              Chifral uses Google Tag Manager (GTM) to manage website tags. GTM
+              is a service that can load other scripts (tags) configured through
+              its management interface.
+            </p>
+            <p>
+              According to Google, GTM may collect aggregated tag-firing
+              diagnostics. Google states that GTM does not collect visitor IP
+              addresses or individual measurement identifiers through its own
+              diagnostic collection, and that standard HTTP request logs are
+              deleted within 14 days.
+            </p>
+            <p>
+              Other tags loaded through GTM may collect additional information or
+              set cookies depending on their configuration. This policy does not
+              imply that every possible tag is currently active.
+            </p>
+            <p>
+              Google Tag Manager Privacy:{" "}
+              <a
+                href="https://support.google.com/tagmanager/answer/9323295"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                https://support.google.com/tagmanager/answer/9323295
+              </a>
+            </p>
+
+            <SectionHeading id="cloudflare-analytics">
+              5. Cloudflare Web Analytics
+            </SectionHeading>
+            <p>
+              Chifral uses Cloudflare Web Analytics (its performance beacon) to
+              understand website performance and visitor activity. The beacon
+              collects browser performance metrics and sends them to Cloudflare.
+            </p>
+            <p>
+              According to Cloudflare, the source IP is received as part of
+              normal HTTP request handling and discarded at a Cloudflare data center selected through its network routing, rather than stored in its core databases or
+              logs. Cloudflare also states that the beacon does not access
+              browser cookies or storage.
+            </p>
+            <p>
+              Cloudflare RUM Beacon documentation:{" "}
+              <a
+                href="https://developers.cloudflare.com/speed/observatory/rum-beacon/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                https://developers.cloudflare.com/speed/observatory/rum-beacon/
+              </a>
+            </p>
+            <p>
+              Cloudflare Web Analytics documentation:{" "}
+              <a
+                href="https://developers.cloudflare.com/web-analytics/about/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                https://developers.cloudflare.com/web-analytics/about/
+              </a>
+            </p>
+
+            <SectionHeading id="cookies">
+              6. Cookies and Similar Technologies
+            </SectionHeading>
+            <p>
+              Chifral uses Google Tag Manager (GTM). Tags configured through GTM
+              may set cookies or use other technologies depending on their
+              configuration. Cloudflare's performance beacon is documented as not
+              accessing browser storage. Cloudflare infrastructure and security
+              services may use strictly necessary cookies or similar
+              technologies where required to provide, secure or maintain website
+              services.
+            </p>
+            <p>
+              If additional analytics, advertising or other third-party services
+              are introduced, they may use cookies, local storage or similar
+              technologies. Where required by applicable law, appropriate
+              information and consent choices will be provided before such
+              technologies are used.
+            </p>
+            <p>
+              Where consent is legally required, visitors will be informed and given the opportunity to make the choices required by applicable law. Optional cookies and similar technologies will be handled according to applicable legal requirements.
+            </p>
+
+            <SectionHeading id="future-analytics">
+              7. Future Analytics and Advertising
+            </SectionHeading>
+            <p>
+              Chifral may introduce additional analytics and advertising services
+              as the website develops. These may include Google Analytics 4
+              (GA4), Google AdSense, and other relevant measurement or
+              advertising services.
+            </p>
+            <p>
+              These services are not represented as currently active merely
+              because they are mentioned in this policy. Before introducing such
+              services, this Privacy Policy will be updated to describe their
+              relevant data practices.
+            </p>
+            <p>
+              Third-party providers may collect, process or receive information
+              according to their own privacy policies and applicable settings.
+              Advertising may include personalized or non-personalized
+              advertisements depending on the service configuration, applicable
+              law and user choices.
+            </p>
+
+            <SectionHeading id="third-party-websites">
+              8. Third-Party Websites and Services
+            </SectionHeading>
+            <p>
+              Chifral may provide links to external websites, documentation and
+              services. We do not control the privacy practices or content of
+              third-party websites.
+            </p>
+            <p>
+              When visiting an external website, you should review its privacy
+              policy and applicable terms.
+            </p>
+
+            <SectionHeading id="data-retention">
+              9. Data Retention
+            </SectionHeading>
+            <p>
+              Chifral does not maintain user accounts or an application database
+              of tool inputs and outputs.
+            </p>
+            <p>
+              Technical information may nevertheless be retained by hosting,
+              infrastructure or other service providers according to their
+              respective retention policies. Information voluntarily submitted
+              through email may be retained for as long as reasonably necessary
+              to respond to the enquiry, maintain relevant correspondence or meet
+              applicable legal obligations.
+            </p>
+
+            <SectionHeading id="data-security">
+              10. Data Security
+            </SectionHeading>
+            <p>
+              We take reasonable steps to maintain the security and reliability
+              of Chifral. However, no website, internet transmission or
+              electronic storage method can be guaranteed to be completely
+              secure.
+            </p>
+            <p>
+              You should avoid submitting sensitive information unless necessary
+              and appropriate for the particular service.
+            </p>
+
+            <SectionHeading id="international-visitors">
+              11. International Visitors and Privacy Rights
+            </SectionHeading>
+            <p>
+              Chifral is intended for visitors worldwide. Depending on your
+              location, you may have privacy rights under applicable laws,
+              including rights to:
+            </p>
+            <ul className="list-disc pl-6 space-y-1">
+              <li>Request access to personal information.</li>
+              <li>Request correction of inaccurate information.</li>
+              <li>Request deletion of personal information where applicable.</li>
+              <li>Object to or restrict certain processing.</li>
+              <li>Withdraw consent where processing is based on consent.</li>
+              <li>
+                Submit a privacy-related complaint to the relevant authority.
+              </li>
+            </ul>
+            <p>
+              To exercise an applicable privacy right, contact us using the email
+              address below. We will consider and respond to requests in
+              accordance with applicable legal requirements.
+            </p>
+
+            <SectionHeading id="childrens-privacy">
+              12. Children's Privacy
+            </SectionHeading>
+            <p>
+              Chifral is a general-purpose utility website and is not
+              specifically directed at children. We do not knowingly seek to
+              collect personal information from children.
+            </p>
+            <p>
+              If you believe that a child has provided personal information to
+              us, please contact us so that the matter can be reviewed and
+              addressed where appropriate.
+            </p>
+
+            <SectionHeading id="policy-updates">
+              13. Changes to This Privacy Policy
+            </SectionHeading>
+            <p>
+              We may update this Privacy Policy when Chifral introduces new
+              tools, services, analytics, advertising or other features, or when
+              legal requirements change.
+            </p>
+            <p>
+              Changes will be published on this page with an updated revision
+              date. We encourage visitors to review this page periodically.
+            </p>
+
+            <SectionHeading id="contact">14. Contact</SectionHeading>
+            <p>
+              For privacy questions, data-related requests or concerns regarding
+              this policy, contact:
+            </p>
+            <p className="font-medium text-foreground mt-2">
+              Email:{" "}
+              <a
+                href="mailto:symblend.labs@gmail.com"
+                className="text-primary underline decoration-primary/40 underline-offset-2 hover:text-primary-hover hover:decoration-primary-hover"
+              >
+                symblend.labs@gmail.com
+              </a>
+            </p>
+            <p>
+              Please include sufficient details to help us understand and respond
+              to your request.
+            </p>
+          </div>
+        </div>
+      </Container>
+    </main>
+  );
+}
+
+--- D:\ad sense\Tech\tools-website\src\app\routes\terms.tsx ---
+import { Container } from "../../ui/container";
+import { PageHeader } from "../../ui/page-header";
+import { Breadcrumbs, type BreadcrumbItem } from "../../ui/breadcrumbs";
+import { buildPageMeta } from "../seo/site-meta";
+import type { Route } from "./+types/terms";
+
+export function meta({}: Route.MetaArgs) {
+  return buildPageMeta({
+    title: "Terms of Service",
+    description: "Terms of Service for the Chifral website and its browser-based tools.",
+    path: "/terms",
+  });
+}
+
+interface SectionHeadingProps {
+  id: string;
+  children: string;
+}
+
+function SectionHeading({ id, children }: SectionHeadingProps) {
+  return (
+    <h2
+      id={id}
+      className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl mt-10 mb-4"
+    >
+      {children}
+    </h2>
+  );
+}
+
+export default function TermsPage() {
+  const breadcrumbs: BreadcrumbItem[] = [
+    { label: "Home", to: "/" },
+    { label: "Terms" },
+  ];
+
+  return (
+    <main>
+      <Container className="py-10 sm:py-14">
+        <Breadcrumbs items={breadcrumbs} />
+
+        <div className="mt-6 max-w-3xl">
+          <PageHeader
+            title="Terms of Service"
+            description="Last updated: November 13, 2026 Â· Effective date: November 13, 2026"
+          />
+
+          <div className="mt-8 space-y-4 text-base text-muted-foreground leading-relaxed">
+            <p>
+              Welcome to Chifral. These Terms of Service govern your access to
+              and use of the Chifral website and its browser-based tools. By
+              accessing or using Chifral, you agree to these terms. If you do not
+              agree, please discontinue using the website.
+            </p>
+
+            <SectionHeading id="about-chifral">1. About Chifral</SectionHeading>
+            <p>
+              Chifral is an independently operated website providing browser-based
+              utilities and tools for general, educational and professional use.
+            </p>
+            <p>
+              The website is currently operated by an individual and is not
+              represented as a registered company or corporation. References to
+              "Chifral", "we", "us" or "our" in these terms refer to the Chifral
+              website and its individual operator.
+            </p>
+
+            <SectionHeading id="description-services">
+              2. Description of Services
+            </SectionHeading>
+            <p>
+              Chifral provides browser-based technology tools for general,
+              educational, and professional use. The specific tools, features,
+              and functionality available on the website may evolve over time.
+            </p>
+
+            <SectionHeading id="acceptable-use">3. Acceptable Use</SectionHeading>
+            <p>
+              You agree to use Chifral only for lawful purposes and in accordance
+              with these terms.
+            </p>
+            <p>You must not:</p>
+            <ul className="list-disc pl-6 space-y-1">
+              <li>Use the website for unlawful, fraudulent or harmful activities.</li>
+              <li>
+                Attempt to gain unauthorized access to the website, its
+                infrastructure or related systems.
+              </li>
+              <li>
+                Interfere with the website's availability, security or normal
+                operation.
+              </li>
+              <li>Introduce malicious code or attempt to exploit vulnerabilities.</li>
+              <li>Abuse, overload or disrupt website services.</li>
+              <li>
+                Use automated methods to access the website in ways that violate
+                applicable laws or interfere with its operation.
+              </li>
+              <li>
+                Copy, distribute or exploit website content in violation of
+                applicable intellectual property rights.
+              </li>
+            </ul>
+            <p>
+              You are responsible for ensuring that your use of Chifral complies
+              with the laws applicable to you.
+            </p>
+
+            <SectionHeading id="tool-inputs-outputs">
+              4. Tool Inputs and Outputs
+            </SectionHeading>
+            <p>
+              You remain responsible for the information, text, files or other
+              inputs you provide to the tools, as well as the outputs you
+              generate.
+            </p>
+            <p>
+              Where a tool performs processing entirely within your browser, the
+              relevant processing takes place locally on your device for that
+              operation. However, processing and data handling may differ between
+              tools.
+            </p>
+            <p>
+              Tool outputs are provided for convenience and practical purposes.
+              You should independently verify results where accuracy, security or
+              reliability is critical before using them in production systems or
+              important decisions.
+            </p>
+
+            <SectionHeading id="availability-changes">
+              5. Availability and Changes
+            </SectionHeading>
+            <p>
+              We aim to keep Chifral accessible and functional. However, we do
+              not guarantee uninterrupted availability or continuous operation.
+            </p>
+            <p>
+              We may, at our discretion, add, modify or remove tools and features,
+              update website content, temporarily suspend services for
+              maintenance, or restrict access where necessary to protect the
+              website or comply with applicable requirements.
+            </p>
+
+            <SectionHeading id="intellectual-property">
+              6. Intellectual Property
+            </SectionHeading>
+            <p>
+              The Chifral website, including its branding, visual design, original
+              written content, source code and other materials, is protected by
+              applicable intellectual property laws.
+            </p>
+            <p>
+              You may access and use the website and its tools for their intended
+              purposes. Unless permitted by applicable law or expressly authorized
+              by us, you may not reproduce or redistribute substantial portions of
+              the website, republish original website content as your own, or
+              commercially exploit Chifral's branding or visual identity.
+            </p>
+            <p>
+              Your own input and data remain yours. Nothing in these terms
+              transfers ownership of your original content to Chifral.
+            </p>
+
+            <SectionHeading id="third-party-services">
+              7. Third-Party Services and Advertising
+            </SectionHeading>
+            <p>
+              Chifral uses Cloudflare for website hosting and infrastructure.
+              Chifral also uses Google Tag Manager (GTM) to manage website tags.
+              Tags loaded through GTM may collect information or set cookies
+              depending on their configuration.
+            </p>
+            <p>
+              The website may also use additional third-party services to support
+              analytics, advertising, and other operational requirements as it
+              evolves.
+            </p>
+            <p>
+              These services may include providers that operate independently of
+              Chifral and may have their own terms, policies and data-handling
+              practices. Chifral does not control the content, availability or
+              policies of external websites and services. Your interactions with
+              those services are subject to their respective terms and policies.
+            </p>
+            <p>
+              Please review our{" "}
+              <a
+                href="/privacy/"
+                className="text-primary underline decoration-primary/40 underline-offset-2 hover:text-primary-hover hover:decoration-primary-hover"
+              >
+                Privacy Policy
+              </a>{" "}
+              for information about third-party services and applicable privacy
+              choices.
+            </p>
+
+            <SectionHeading id="disclaimer-warranties">
+              8. Disclaimer of Warranties
+            </SectionHeading>
+            <p>
+              To the maximum extent permitted by applicable law, Chifral and its
+              tools are provided on an "as is" and "as available" basis.
+            </p>
+            <p>
+              We make no express or implied warranties regarding accuracy or
+              completeness of tool outputs, fitness for a particular purpose,
+              continuous availability, compatibility with every device, or freedom
+              from errors.
+            </p>
+            <p>
+              Nothing in these terms excludes warranties or rights that cannot
+              legally be excluded under applicable law.
+            </p>
+
+            <SectionHeading id="limitation-liability">
+              9. Limitation of Liability
+            </SectionHeading>
+            <p>
+              To the maximum extent permitted by applicable law, Chifral and its
+              operator will not be liable for indirect, incidental, special,
+              consequential or punitive damages, or for loss of profits, data,
+              business opportunities or goodwill arising from your use of or
+              inability to use the website.
+            </p>
+            <p>
+              You are responsible for verifying tool outputs and maintaining
+              appropriate backups of important information. Nothing in these terms
+              excludes or limits liability where such exclusion or limitation is
+              prohibited by applicable law.
+            </p>
+
+            <SectionHeading id="indemnification">
+              10. Indemnification
+            </SectionHeading>
+            <p>
+              To the extent permitted by applicable law, you agree to be
+              responsible for claims, losses and expenses arising from your
+              unlawful use of Chifral, your violation of these terms or your
+              infringement of another person's rights. This section does not apply
+              to the extent a claim results from conduct for which you cannot
+              legally be held responsible.
+            </p>
+
+            <SectionHeading id="external-links">
+              11. External Links
+            </SectionHeading>
+            <p>
+              Chifral may contain links to third-party websites, documentation or
+              resources. These links are provided for convenience and
+              informational purposes. We do not control or guarantee the accuracy,
+              security, availability or content of external websites. Accessing
+              third-party websites is at your own discretion and subject to their
+              applicable terms and policies.
+            </p>
+
+            <SectionHeading id="changes-terms">
+              12. Changes to These Terms
+            </SectionHeading>
+            <p>
+              We may update these Terms of Service as Chifral evolves, new tools
+              are introduced or legal and operational requirements change. Updated
+              terms will be published on this page with a revised update date.
+            </p>
+            <p>
+              Your continued use of Chifral after updated terms become effective
+              constitutes acceptance where such acceptance is legally recognized.
+              If you do not agree with updated terms, you should stop using the
+              website.
+            </p>
+
+            <SectionHeading id="applicable-law">
+              13. Applicable Law and Consumer Rights
+            </SectionHeading>
+            <p>
+              These terms are intended for users in different countries and
+              regions. Your use of Chifral remains subject to applicable laws.
+            </p>
+            <p>
+              Nothing in these terms is intended to remove or restrict mandatory
+              consumer rights or other legal protections that apply to you. Where
+              specific governing-law or dispute-resolution provisions are
+              required, they will be determined in accordance with the legal
+              circumstances of the website's operator and applicable law.
+            </p>
+            <p>
+              If you have a dispute or concern regarding these terms or the
+              website, you may contact us first using the email address in Section
+              14 to seek informal resolution. This informal process does not waive
+              mandatory consumer rights or restrict any legal remedies available
+              to you under applicable law.
+            </p>
+
+            <SectionHeading id="contact">14. Contact</SectionHeading>
+            <p>
+              For questions, feedback, technical issues or concerns regarding
+              these Terms of Service, contact:
+            </p>
+            <p className="font-medium text-foreground mt-2">
+              Email:{" "}
+              <a
+                href="mailto:symblend.labs@gmail.com"
+                className="text-primary underline decoration-primary/40 underline-offset-2 hover:text-primary-hover hover:decoration-primary-hover"
+              >
+                symblend.labs@gmail.com
+              </a>
+            </p>
+            <p>
+              Please include relevant details so that your enquiry can be handled
+              appropriately.
+            </p>
+          </div>
+        </div>
+      </Container>
+    </main>
+  );
+}
+
+--- D:\ad sense\Tech\tools-website\src\app\routes\tool.tsx ---
+import { lazy, Suspense } from "react";
+import { Link } from "react-router";
+import { getToolBySlug } from "../../../private/integration/load-site-content";
+import { toolLoaders } from "../../tools/_loaders";
+import { Container } from "../../ui/container";
+import { PageHeader } from "../../ui/page-header";
+import { Breadcrumbs, type BreadcrumbItem } from "../../ui/breadcrumbs";
+import { buildPageMeta, canonicalUrl } from "../seo/site-meta";
+import type { Route } from "./+types/tool";
+
+export async function loader({ params }: Route.LoaderArgs) {
+  const tool = await getToolBySlug(params.slug);
+  if (!tool) {
+    throw new Response("Tool not found", { status: 404 });
+  }
+  return { tool };
+}
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  if (!loaderData) {
+    return [
+      { title: "Tool not found" },
+      { name: "robots", content: "noindex, nofollow" },
+    ];
+  }
+  const tool = loaderData.tool;
+  const softwareApp = {
+    "@type": "SoftwareApplication",
+    name: tool.name,
+    description: tool.description,
+    applicationCategory: "UtilityApplication",
+    operatingSystem: "Any",
+  };
+
+  const homeUrl = canonicalUrl("/");
+  const toolsUrl = canonicalUrl("/tools/");
+  const toolUrl = canonicalUrl(`/tools/${tool.slug}/`);
+
+  const jsonLd =
+    homeUrl && toolsUrl && toolUrl
+      ? {
+          "@context": "https://schema.org",
+          "@graph": [
+            softwareApp,
+            {
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                { "@type": "ListItem", position: 1, name: "Home", item: homeUrl },
+                { "@type": "ListItem", position: 2, name: "Tools", item: toolsUrl },
+                { "@type": "ListItem", position: 3, name: tool.name, item: toolUrl },
+              ],
+            },
+          ],
+        }
+      : { "@context": "https://schema.org", ...softwareApp };
+
+  return buildPageMeta({
+    title: tool.name,
+    description: tool.description,
+    path: `/tools/${tool.slug}/`,
+    jsonLd,
+  });
+}
+
+interface SectionHeadingProps {
+  id: string;
+  children: string;
+}
+
+function SectionHeading({ id, children }: SectionHeadingProps) {
+  return (
+    <h2
+      id={id}
+      className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl"
+    >
+      {children}
+    </h2>
+  );
+}
+
+interface ToolInterfaceProps {
+  slug: string;
+}
+
+function ToolInterface({ slug }: ToolInterfaceProps) {
+  const moduleLoader = toolLoaders[slug];
+
+  if (!moduleLoader) {
+    return (
+      <div className="rounded-lg border border-dashed border-border bg-surface-muted px-6 py-12 text-center">
+        <p className="text-sm font-medium text-foreground">
+          This tool is not yet available
+        </p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          The interface is being prepared and will appear here when ready.
+        </p>
+      </div>
+    );
+  }
+
+  const ToolComponent = lazy(moduleLoader);
+  return (
+    <Suspense
+      fallback={
+        <div className="rounded-lg border border-border bg-surface px-6 py-12 text-center">
+          <p className="text-sm text-muted-foreground">Loading interfaceâ€¦</p>
+        </div>
+      }
+    >
+      <ToolComponent />
+    </Suspense>
+  );
+}
+
+export default function ToolPage({ loaderData }: Route.ComponentProps) {
+  const { tool } = loaderData;
+  const { content } = tool;
+
+  const breadcrumbs: BreadcrumbItem[] = [
+    { label: "Home", to: "/" },
+    { label: "Tools", to: "/tools/" },
+    { label: tool.name },
+  ];
+
+  const hasInstructions = content.instructions.length > 0;
+  const hasExamples = content.examples.length > 0;
+  const hasFaqs = content.faqs.length > 0;
+  const hasReferences = content.references.length > 0;
+
+  return (
+    <main>
+      <Container className="py-10 sm:py-14">
+        <Breadcrumbs items={breadcrumbs} />
+
+        <div className="mt-6">
+          <PageHeader title={tool.name} description={tool.description} />
+        </div>
+
+        <div className="mt-8">
+          <ToolInterface slug={tool.slug} />
+        </div>
+
+        <div className="mt-16 space-y-12">
+          {hasInstructions ? (
+            <section aria-labelledby="instructions-heading">
+              <SectionHeading id="instructions-heading">Instructions</SectionHeading>
+              <ol className="mt-6 space-y-4">
+                {content.instructions.map((instruction) => (
+                  <li
+                    key={instruction.id}
+                    className="flex gap-4 rounded-lg border border-border bg-surface p-4"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-muted text-sm font-semibold text-foreground"
+                    >
+                      {instruction.step}
+                    </span>
+                    <p className="text-sm text-foreground">{instruction.text}</p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
+          {hasExamples ? (
+            <section aria-labelledby="examples-heading">
+              <SectionHeading id="examples-heading">Examples</SectionHeading>
+              <ul className="mt-6 space-y-4">
+                {content.examples.map((example) => (
+                  <li
+                    key={example.id}
+                    className="rounded-lg border border-border bg-surface p-5"
+                  >
+                    <h3 className="text-sm font-semibold text-foreground">
+                      {example.title}
+                    </h3>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <p className="text-xs font-medium uppercase tracking-wide text-subtle-foreground">
+                          Input
+                        </p>
+                        <pre className="mt-1 overflow-x-auto rounded-md bg-surface-muted p-3 text-xs text-foreground">
+                          <code>{example.input}</code>
+                        </pre>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium uppercase tracking-wide text-subtle-foreground">
+                          Output
+                        </p>
+                        <pre className="mt-1 overflow-x-auto rounded-md bg-surface-muted p-3 text-xs text-foreground">
+                          <code>{example.output}</code>
+                        </pre>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {hasFaqs ? (
+            <section aria-labelledby="faqs-heading">
+              <SectionHeading id="faqs-heading">
+                Frequently asked questions
+              </SectionHeading>
+              <dl className="mt-6 space-y-6">
+                {content.faqs.map((faq) => (
+                  <div
+                    key={faq.id}
+                    className="rounded-lg border border-border bg-surface p-5"
+                  >
+                    <dt>
+                      <h3 className="text-sm font-semibold text-foreground">
+                        {faq.question}
+                      </h3>
+                    </dt>
+                    <dd className="mt-2 text-sm text-muted-foreground">
+                      {faq.answer}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
+
+          {hasReferences ? (
+            <section aria-labelledby="references-heading">
+              <SectionHeading id="references-heading">References</SectionHeading>
+              <ul className="mt-6 space-y-2">
+                {content.references.map((reference) => (
+                  <li key={reference.id}>
+                    <a
+                      href={reference.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm text-primary underline decoration-primary/40 underline-offset-2 hover:text-primary-hover hover:decoration-primary-hover"
+                    >
+                      {reference.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+      </Container>
+    </main>
+  );
+}
+
+--- D:\ad sense\Tech\tools-website\src\app\routes\tools.tsx ---
+import {
+  Container,
+} from "../../ui/container";
+import { PageHeader } from "../../ui/page-header";
+import { ToolGrid } from "../../ui/tool-grid";
+import { EmptyState } from "../../ui/empty-state";
+import { getAllTools } from "../../../private/integration/load-site-content";
+import { buildPageMeta } from "../seo/site-meta";
+import type { Route } from "./+types/tools";
+
+export async function loader() {
+  const tools = await getAllTools();
+  return { tools };
+}
+
+export function meta({}: Route.MetaArgs) {
+  return buildPageMeta({
+    title: "Tools Directory",
+    description: "Browse all available browser-based tools.",
+    path: "/tools",
+  });
+}
+
+export default function ToolsDirectory({ loaderData }: Route.ComponentProps) {
+  const { tools } = loaderData;
+
+  return (
+    <main>
+      <Container className="py-12 sm:py-16">
+        <PageHeader
+          title="Tools"
+          description="A curated collection of browser-based tools for anyone working with technology.
+Our tools are designed to process inputs in your browser.
+Processing and data handling may vary by tool. No account is required."
+        />
+
+        <div className="mt-10">
+          {tools.length === 0 ? (
+            <EmptyState
+              title="No tools available yet"
+              description="We are preparing the first set of tools. Check back soon â€” each new tool will appear here as it becomes available."
+            />
+          ) : (
+            <ToolGrid tools={tools} />
+          )}
+        </div>
+      </Container>
+    </main>
+  );
+}
+
+--- D:\ad sense\Tech\tools-website\src\app\routes\_index.tsx ---
+import { Link } from "react-router";
+import { Container } from "../../ui/container";
+import { buildPageMeta } from "../seo/site-meta";
+import type { Route } from "./+types/_index";
+
+export function meta({}: Route.MetaArgs) {
+  return buildPageMeta({
+    title: "Chifral — Practical Technology Tools",
+    description:
+      "Explore practical browser-based tools for learning, understanding, and solving technology tasks.",
+    path: "/",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: "Chifral",
+      url: "https://chifral.pages.dev/",
+      description:
+        "Explore practical browser-based tools for learning, understanding, and solving technology tasks.",
+    },
+  });
+}
+
+export default function HomePage() {
+  return (
+    <main>
+      {/* Hero */}
+      <section className="border-b border-border bg-surface">
+        <Container className="py-12 sm:py-16 lg:py-20">
+          <div className="max-w-3xl">
+            <p className="text-sm font-medium uppercase tracking-wider text-primary">
+              Browser-based tools
+            </p>
+            <h1 className="mt-4 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+              Technology tools,
+              <br className="hidden sm:block" />
+              <span className="text-muted-foreground">made simpler.</span>
+            </h1>
+            <p className="mt-6 max-w-2xl text-lg text-muted-foreground">
+              Practical tools for parsing, formatting, converting, validating,
+              and inspecting data — designed for anyone working with
+              technology. Tool inputs are processed in your browser without
+              uploads or accounts.
+            </p>
+            <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <Link
+                to="/tools"
+                className="inline-flex items-center justify-center rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground no-underline transition-colors hover:bg-primary-hover focus-visible:bg-primary-hover"
+              >
+                Browse tools
+              </Link>
+              <Link
+                to="/guides/"
+                className="inline-flex items-center justify-center rounded-md border border-border bg-surface px-5 py-2.5 text-sm font-medium text-foreground no-underline transition-colors hover:border-border-strong hover:bg-surface-muted"
+              >
+                  Browse guides
+              </Link>
+            </div>
+          </div>
+        </Container>
+      </section>
+
+      {/* Supporting section */}
+      <section className="bg-background">
+        <Container className="py-16 sm:py-20">
+          <div className="mx-auto max-w-3xl">
+            <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              Built for privacy, speed, and clarity
+            </h2>
+            <p className="mt-4 text-base text-muted-foreground">
+              Tool logic runs client-side. There is no backend that processes
+              your tool data, no account required, and no persistence of tool
+              inputs. Open a tool, use it, and close the tab — your tool inputs
+              are not stored.
+            </p>
+
+            <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-3">
+              <div className="rounded-lg border border-border bg-surface p-5">
+                <h3 className="text-sm font-semibold text-foreground">
+                  Runs locally
+                </h3>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Tool inputs are processed in your browser without uploads or
+                  accounts.
+                </p>
+              </div>
+              <div className="rounded-lg border border-border bg-surface p-5">
+                <h3 className="text-sm font-semibold text-foreground">
+                  No accounts
+                </h3>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  No sign-up, no email, no password. Tools are open to use
+                  immediately, without any identity or session.
+                </p>
+              </div>
+              <div className="rounded-lg border border-border bg-surface p-5">
+                <h3 className="text-sm font-semibold text-foreground">
+                  Designed for clarity
+                </h3>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Thoughtful interfaces, keyboard-friendly controls, and output
+                  you can copy, download, or compare directly.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-12">
+              <Link
+                to="/tools/"
+                className="text-sm font-medium text-primary no-underline hover:text-primary-hover"
+              >
+                Explore the directory →
+              </Link>
+            </div>
+          </div>
+        </Container>
+      </section>
+    </main>
+  );
+}
+
+--- D:\ad sense\Tech\tools-website\src\app\routes\__dev-preview.tsx ---
+import { Container } from "../../ui/container";
+import JsonYamlConverter from "../../tools/json-yaml-converter/index";
+
+/**
+ * DEVELOPMENT-ONLY PREVIEW ROUTE
+ *
+ * Renders the real JsonYamlConverter component outside the registry-driven
+ * `/tools/:slug` route, so the tool UI can be visually reviewed in a browser
+ * without promoting the tool to `ready`/`public` in the registry.
+ *
+ * SAFETY:
+ * - This route is registered in `src/app/routes.ts` ONLY when
+ *   `process.env.NODE_ENV !== "production"`.
+ * - Therefore it is never included in the production route manifest and
+ *   never bundled into `build/client/`.
+ * - It does not import from `private/`, does not call `getSiteContent()`,
+ *   and does not touch the registry.
+ *
+ * If somehow invoked in production (should not happen â€” the route is not
+ * registered), the component renders a defensive message instead of the tool.
+ */
+export default function DevPreview() {
+  if (process.env.NODE_ENV === "production") {
+    return (
+      <main>
+        <Container className="py-12">
+          <h1 className="text-2xl font-semibold text-foreground">
+            Development preview â€” not available in production
+          </h1>
+          <p className="mt-2 text-muted-foreground">
+            This route is registered only in development mode.
+          </p>
+        </Container>
+      </main>
+    );
+  }
+
+  return (
+    <main>
+      <Container className="py-12">
+        <div className="mb-6 rounded-md border border-warning bg-warning-muted px-4 py-3 text-sm text-foreground">
+          <strong>Development preview</strong> â€” this route is not part of the
+          production site. It renders the real converter component for visual
+          review only.
+        </div>
+        <h1 className="mb-8 text-3xl font-semibold tracking-tight text-foreground">
+          JSON â†” YAML Converter â€” Preview
+        </h1>
+        <JsonYamlConverter />
+      </Container>
+    </main>
+  );
+}
+
+========== APP-LEVEL ROUTING / LOADERS ==========
+
+Path                                                            LineNumber Line                                                                              
+----                                                            ---------- ----                                                                              
+D:\ad sense\Tech\tools-website\src\app\layouts\site-footer.tsx          10   { to: "/tools/", label: "Tools" },                                              
+D:\ad sense\Tech\tools-website\src\app\layouts\site-header.tsx          11   { to: "/tools/", label: "Tools" },                                              
+D:\ad sense\Tech\tools-website\src\app\routes\categories.tsx             1 import { getAllCategories } from "../../../private/integration/load-site-content";
+D:\ad sense\Tech\tools-website\src\app\routes\category.tsx               4 } from "../../../private/integration/load-site-content";                          
+D:\ad sense\Tech\tools-website\src\app\routes\category.tsx              14   const category = await getCategoryBySlug(params.slug);                          
+D:\ad sense\Tech\tools-website\src\app\routes\guide.tsx                  1 import { getArticleById } from "../../../private/integration/load-site-content";  
+D:\ad sense\Tech\tools-website\src\app\routes\guides.tsx                 2 import { getAllArticles } from "../../../private/integration/load-site-content";  
+D:\ad sense\Tech\tools-website\src\app\routes\not-found.tsx             33               to="/tools/"                                                        
+D:\ad sense\Tech\tools-website\src\app\routes\tool.tsx                   3 import { getToolBySlug } from "../../../private/integration/load-site-content";   
+D:\ad sense\Tech\tools-website\src\app\routes\tool.tsx                   4 import { toolLoaders } from "../../tools/_loaders";                               
+D:\ad sense\Tech\tools-website\src\app\routes\tool.tsx                  12   const tool = await getToolBySlug(params.slug);                                  
+D:\ad sense\Tech\tools-website\src\app\routes\tool.tsx                  36   const toolsUrl = canonicalUrl("/tools/");                                       
+D:\ad sense\Tech\tools-website\src\app\routes\tool.tsx                  37   const toolUrl = canonicalUrl(`/tools/${tool.slug}/`);                           
+D:\ad sense\Tech\tools-website\src\app\routes\tool.tsx                  60     path: `/tools/${tool.slug}/`,                                                 
+D:\ad sense\Tech\tools-website\src\app\routes\tool.tsx                  86   const moduleLoader = toolLoaders[slug];                                         
+D:\ad sense\Tech\tools-website\src\app\routes\tool.tsx                 121     { label: "Tools", to: "/tools/" },                                            
+D:\ad sense\Tech\tools-website\src\app\routes\tools.tsx                  7 import { getAllTools } from "../../../private/integration/load-site-content";     
+D:\ad sense\Tech\tools-website\src\app\routes\_index.tsx               108                 to="/tools/"                                                      
+D:\ad sense\Tech\tools-website\src\app\routes\__dev-preview.tsx          2 import JsonYamlConverter from "../../tools/json-yaml-converter/index";            
+D:\ad sense\Tech\tools-website\src\app\routes\__dev-preview.tsx          8  * `/tools/:slug` route, so the tool UI can be visually reviewed in a browser     
+D:\ad sense\Tech\tools-website\src\app\routes\__dev-preview.tsx         16  * - It does not import from `private/`, does not call `getSiteContent()`,        
+
+
+
+
+========== SITE CONTENT LOADER ==========
+
+Path                                                                            LineNumber Line                                                                                                
+----                                                                            ---------- ----                                                                                                
+D:\ad sense\Tech\tools-website\src\app\routes\category.tsx                               3   getAllTools,                                                                                      
+D:\ad sense\Tech\tools-website\src\app\routes\category.tsx                              18   const allTools = await getAllTools();                                                             
+D:\ad sense\Tech\tools-website\src\app\routes\tool.tsx                                   3 import { getToolBySlug } from "../../../private/integration/load-site-content";                     
+D:\ad sense\Tech\tools-website\src\app\routes\tool.tsx                                  12   const tool = await getToolBySlug(params.slug);                                                    
+D:\ad sense\Tech\tools-website\src\app\routes\tools.tsx                                  7 import { getAllTools } from "../../../private/integration/load-site-content";                       
+D:\ad sense\Tech\tools-website\src\app\routes\tools.tsx                                 12   const tools = await getAllTools();                                                                
+D:\ad sense\Tech\tools-website\private\content\index.ts                                 17   buildSiteContent,                                                                                 
+D:\ad sense\Tech\tools-website\private\content\index.ts                                 24   type BuildSiteContentArgs,                                                                        
+D:\ad sense\Tech\tools-website\private\content\validate-content.ts                       6   projectPublic,                                                                                    
+D:\ad sense\Tech\tools-website\private\content\validate-content.ts                     184   const projection = projectPublic(tools, categories);                                              
+D:\ad sense\Tech\tools-website\private\content\validate-content.ts                     350   const projection = projectPublic(tools, categories);                                              
+D:\ad sense\Tech\tools-website\private\content\validate-content.ts                     386 export interface BuildSiteContentArgs {                                                             
+D:\ad sense\Tech\tools-website\private\content\validate-content.ts                     403 export async function buildSiteContent(                                                             
+D:\ad sense\Tech\tools-website\private\content\validate-content.ts                     404   args: BuildSiteContentArgs,                                                                       
+D:\ad sense\Tech\tools-website\private\integration\load-site-content.ts                  8   buildSiteContent,                                                                                 
+D:\ad sense\Tech\tools-website\private\integration\load-site-content.ts                137   return buildSiteContent({                                                                         
+D:\ad sense\Tech\tools-website\private\integration\load-site-content.ts                160 export async function getAllTools(): Promise<PublicToolWithContent[]> {                             
+D:\ad sense\Tech\tools-website\private\integration\load-site-content.ts                164 export async function getToolBySlug(                                                                
+D:\ad sense\Tech\tools-website\private\registry\validation\validate-registry.ts        290 export function projectPublic(tools: ToolRecord[], categories: CategoryRecord[]): PublicProjection {
+D:\ad sense\Tech\tools-website\private\registry\index.ts                                15   projectPublic,                                                                                    
+
+
+
+
+========== DEV SCRIPT ==========
+
+--- scripts\dev.mjs ---
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(here, "..");
+
+const contentRepo =
+  process.env.TOOLS_CONTENT_PATH ?? resolve(repoRoot, "..", "tools-content");
+
+// Spawn the local react-router binary directly instead of going through npx.
+// On Windows, npm installs create a react-router.cmd shim. Node refuses to
+// execute .cmd files without a shell, so we route through cmd.exe explicitly.
+// This avoids both EINVAL and the DEP0190 shell-args warning.
+const isWin = process.platform === "win32";
+
+const command = isWin ? "react-router.cmd" : "react-router";
+const args = ["dev"];
+
+const child = isWin
+  ? spawn("cmd.exe", ["/d", "/s", "/c", `${command} ${args.join(" ")}`], {
+      stdio: "inherit",
+      env: { ...process.env, TOOLS_CONTENT_PATH: contentRepo },
+      windowsVerbatimArguments: true,
+    })
+  : spawn(command, args, {
+      stdio: "inherit",
+      env: { ...process.env, TOOLS_CONTENT_PATH: contentRepo },
+    });
+
+child.on("error", (err) => {
+  console.error(
+    "[dev] Failed to start the development server.\n" +
+      `  Command: ${command} ${args.join(" ")}\n` +
+      `  CWD:     ${repoRoot}\n` +
+      `  Content: ${contentRepo}\n` +
+      `  Reason:  ${err.message}\n` +
+      "  Hint:    run `npm install` and confirm node_modules/.bin/react-router.cmd exists.",
+  );
+  process.exit(1);
+});
+
+child.on("exit", (code, signal) => {
+  if (signal) process.kill(process.pid, signal);
+  else process.exit(code ?? 0);
+});
+
+========== BUILD SCRIPT ==========
+
+--- scripts\build-production.mjs ---
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
+import { validateOrigin } from "./generate-sitemap.mjs";
+
+const ROOT = process.cwd();
+
+/**
+ * Run a subprocess with argument-array semantics and inherited stdio.
+ * No shell. Node passes the array directly to the OS at spawn time.
+ */
+async function run(command, args, env = process.env, cwd = ROOT) {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const child = spawn(command, args, {
+      stdio: "inherit",
+      env,
+      cwd,
+    });
+
+    child.on("error", (err) => rejectPromise(err));
+    child.on("exit", (code) => {
+      if (code === 0) resolvePromise();
+      else
+        rejectPromise(
+          new Error(
+            `Command failed with exit code ${code}: ${command} ${args.join(" ")}`,
+          ),
+        );
+    });
+  });
+}
+
+/**
+ * Resolve the React Router CLI entry point by reading the installed
+ * package manifest. The `bin` field can be a string (single command)
+ * or an object (command name â†’ script path). This avoids hardcoding
+ * bin.js vs bin.cjs and survives minor version bumps.
+ */
+async function resolveReactRouterCli() {
+  const pkgPath = resolve(ROOT, "node_modules", "@react-router", "dev", "package.json");
+  let pkg;
+  try {
+    pkg = JSON.parse(await readFile(pkgPath, "utf8"));
+  } catch {
+    throw new Error(
+      `Unable to locate @react-router/dev. Run "npm install" and retry (expected at ${pkgPath}).`,
+    );
+  }
+  const bin = pkg.bin;
+  let relative;
+  if (typeof bin === "string") {
+    relative = bin;
+  } else if (bin && typeof bin === "object") {
+    // Prefer the "react-router" command name; fall back to "react-router-dev".
+    relative =
+      bin["react-router"] ??
+      bin["react-router-dev"] ??
+      Object.values(bin)[0];
+  }
+  if (typeof relative !== "string" || relative.length === 0) {
+    throw new Error(
+      `@react-router/dev has no bin entry in its package.json. Cannot resolve CLI.`,
+    );
+  }
+  return resolve(ROOT, "node_modules", "@react-router", "dev", relative);
+}
+
+async function main() {
+  let tempDir = null;
+  let contentPath = process.env.TOOLS_CONTENT_PATH;
+
+  try {
+    // 1. Validate SITE_ORIGIN
+    const originValidation = validateOrigin(process.env.SITE_ORIGIN);
+    if (!originValidation.ok) {
+      console.error(`Build failed: ${originValidation.error}`);
+      console.error(
+        "Please set a valid SITE_ORIGIN (e.g., https://example.com).",
+      );
+      process.exit(1);
+    }
+    const siteOrigin = originValidation.origin;
+    console.log(`Building for origin: ${siteOrigin}`);
+
+    // 2. Resolve content repository
+    if (!contentPath) {
+      const token = process.env.TOOLS_CONTENT_REPO_TOKEN;
+      if (!token) {
+        console.error(
+          "Build failed: TOOLS_CONTENT_PATH is not set, and TOOLS_CONTENT_REPO_TOKEN is unavailable for cloning.",
+        );
+        process.exit(1);
+      }
+
+      console.log("TOOLS_CONTENT_PATH not set. Cloning content repository...");
+      tempDir = await mkdtemp(join(tmpdir(), "chifral-content-"));
+
+      const repoUrl =
+        "https://github.com/symblendlabs-cloud/tools-content.git";
+      const authHeader = Buffer.from(`x-access-token:${token}`).toString(
+        "base64",
+      );
+
+      // Token is passed to Git via environment-based HTTP header config.
+      // It never appears in args, the URL, stdout, or stderr.
+      const gitEnv = {
+        ...process.env,
+        GIT_CONFIG_COUNT: "1",
+        GIT_CONFIG_KEY_0: "http.extraHeader",
+        GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${authHeader}`,
+      };
+
+      const gitCommand = process.platform === "win32" ? "git.exe" : "git";
+      await run(
+        gitCommand,
+        ["clone", "--depth", "1", "--branch", "main", repoUrl, tempDir],
+        gitEnv,
+      );
+      contentPath = tempDir;
+      console.log("Content repository cloned successfully.");
+    } else {
+      if (!isAbsolute(contentPath)) {
+        console.error(
+          "Build failed: TOOLS_CONTENT_PATH must be an absolute path. Relative paths are not supported.",
+        );
+        process.exit(1);
+      }
+      contentPath = resolve(contentPath);
+      console.log(`Using existing TOOLS_CONTENT_PATH: ${contentPath}`);
+    }
+
+    // 3. Propagate environment to child processes
+    const buildEnv = {
+      ...process.env,
+      TOOLS_CONTENT_PATH: contentPath,
+      SITE_ORIGIN: siteOrigin,
+    };
+
+    // 4. React Router production build â€” invoke CLI directly under Node
+    const reactRouterCli = await resolveReactRouterCli();
+    console.log("\nStarting React Router production build...");
+    await run(process.execPath, [reactRouterCli, "build"], buildEnv);
+
+    // 5. Copy 404
+    console.log("\nCopying 404.html...");
+    await run(process.execPath, ["scripts/copy-404.mjs"], buildEnv);
+
+    // 6. Generate sitemap
+    console.log("\nGenerating sitemap...");
+    await run(process.execPath, ["scripts/generate-sitemap.mjs"], buildEnv);
+
+    // 7. Run scanner
+    console.log("\nRunning client build scan...");
+    await run(process.execPath, ["scripts/scan-build.mjs"], buildEnv);
+
+    console.log("\nProduction build completed successfully.");
+  } catch (err) {
+    console.error(`\nBuild failed: ${err.message}`);
+    process.exitCode = 1;
+  } finally {
+    if (tempDir) {
+      console.log("Cleaning up temporary content checkout...");
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  }
+}
+
+main().catch((err) => {
+  console.error("Unexpected build failure:", err);
+  process.exit(1);
+});
+
+========== VITE CONFIG (env) ==========
+
+--- vite.config.ts ---
+import { defineConfig, loadEnv } from "vite";
+import { reactRouter } from "@react-router/dev/vite";
+import tailwindcss from "@tailwindcss/vite";
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), "");
+  const siteOrigin = env.SITE_ORIGIN ?? "";
+
+  return {
+    plugins: [reactRouter(), tailwindcss()],
+    define: {
+      "import.meta.env.VITE_SITE_ORIGIN": JSON.stringify(siteOrigin),
+    },
+  };
+});
+
+========== ENV USAGE ACROSS SOURCE ==========
+
+Path                                                                               LineNumber Line                                                                            
+----                                                                               ---------- ----                                                                            
+D:\ad sense\Tech\tools-website\src\app\routes\__dev-preview.tsx                             5  * DEVELOPMENT-ONLY PREVIEW ROUTE                                               
+D:\ad sense\Tech\tools-website\src\app\routes\__dev-preview.tsx                            13  *   `process.env.NODE_ENV !== "production"`.                                   
+D:\ad sense\Tech\tools-website\src\app\routes\__dev-preview.tsx                            22 export default function DevPreview() {                                          
+D:\ad sense\Tech\tools-website\src\app\routes\__dev-preview.tsx                            23   if (process.env.NODE_ENV === "production") {                                  
+D:\ad sense\Tech\tools-website\src\app\routes\__dev-preview.tsx                            28             Development preview — not available in production                   
+D:\ad sense\Tech\tools-website\src\app\routes\__dev-preview.tsx                            42           <strong>Development preview</strong> — this route is not part of the  
+D:\ad sense\Tech\tools-website\src\app\routes\__dev-preview.tsx                            47           JSON ↔ YAML Converter — Preview                                       
+D:\ad sense\Tech\tools-website\src\app\seo\site-meta.ts                                     1 const VITE_SITE_ORIGIN = import.meta.env.VITE_SITE_ORIGIN as string | undefined;
+D:\ad sense\Tech\tools-website\src\app\routes.ts                                            3 const isDev = process.env.NODE_ENV !== "production";                            
+D:\ad sense\Tech\tools-website\src\app\routes.ts                                           18   ...(isDev ? [route("__dev-preview", "./routes/__dev-preview.tsx")] : []),     
+D:\ad sense\Tech\tools-website\src\tools\otel-trace-context-propagator\index.tsx          194             aria-selected={mode === value}                                      
+D:\ad sense\Tech\tools-website\src\tools\otel-trace-context-propagator\index.tsx          198               (mode === value                                                   
+D:\ad sense\Tech\tools-website\src\tools\otel-trace-context-propagator\index.tsx          213       {mode === "generate" ? (                                                  
+D:\ad sense\Tech\tools-website\src\tools\otel-trace-context-propagator\index.tsx          227       {mode === "validate" ? (                                                  
+D:\ad sense\Tech\tools-website\src\tools\otel-trace-context-propagator\index.tsx          243       {mode === "propagate" ? (                                                 
+D:\ad sense\Tech\tools-website\src\tools\otel-trace-context-propagator\index.tsx          285   if (mode === "generate") {                                                    
+D:\ad sense\Tech\tools-website\src\tools\otel-trace-context-propagator\index.tsx          288   if (mode === "validate") {                                                    
+D:\ad sense\Tech\tools-website\src\tools\wasm-memory-layout-visualizer\analyzer.ts        404       s.mode === "active" &&                                                    
+D:\ad sense\Tech\tools-website\scripts\build-production.mjs                                13 async function run(command, args, env = process.env, cwd = ROOT) {              
+D:\ad sense\Tech\tools-website\scripts\build-production.mjs                                71   let contentPath = process.env.TOOLS_CONTENT_PATH;                             
+D:\ad sense\Tech\tools-website\scripts\build-production.mjs                                75     const originValidation = validateOrigin(process.env.SITE_ORIGIN);           
+D:\ad sense\Tech\tools-website\scripts\build-production.mjs                                88       const token = process.env.TOOLS_CONTENT_REPO_TOKEN;                       
+D:\ad sense\Tech\tools-website\scripts\build-production.mjs                               108         ...process.env,                                                         
+D:\ad sense\Tech\tools-website\scripts\build-production.mjs                               135       ...process.env,                                                           
+D:\ad sense\Tech\tools-website\scripts\dev.mjs                                              9   process.env.TOOLS_CONTENT_PATH ?? resolve(repoRoot, "..", "tools-content");   
+D:\ad sense\Tech\tools-website\scripts\dev.mjs                                             23       env: { ...process.env, TOOLS_CONTENT_PATH: contentRepo },                 
+D:\ad sense\Tech\tools-website\scripts\dev.mjs                                             28       env: { ...process.env, TOOLS_CONTENT_PATH: contentRepo },                 
+D:\ad sense\Tech\tools-website\scripts\generate-sitemap.mjs                                 7 const DEV_PREVIEW_DIR = "__dev-preview";                                        
+D:\ad sense\Tech\tools-website\scripts\generate-sitemap.mjs                                54  * Recursively find index.html files under dir, excluding the dev preview       
+D:\ad sense\Tech\tools-website\scripts\generate-sitemap.mjs                                67       if (entry.name === DEV_PREVIEW_DIR) continue;                             
+D:\ad sense\Tech\tools-website\scripts\generate-sitemap.mjs                               146     "Disallow: /__dev-preview",                                                 
+D:\ad sense\Tech\tools-website\scripts\generate-sitemap.mjs                               178   const validation = validateOrigin(process.env.SITE_ORIGIN);                   
+D:\ad sense\Tech\tools-website\private\content\load-content.ts                             12   const raw = process.env.TOOLS_CONTENT_PATH;                                   
+D:\ad sense\Tech\tools-website\private\scanner\scan-client-build.ts                       218   const contentPath = process.env.TOOLS_CONTENT_PATH;                           
+
+
+
+
+========== ROUTE DEFINITIONS (for /tools/:slug) ==========
+
+Path                                                         LineNumber Line                    
+----                                                         ---------- ----                    
+D:\ad sense\Tech\tools-website\src\app\routes\about.tsx              11     path: "/about",     
+D:\ad sense\Tech\tools-website\src\app\routes\categories.tsx         19     path: "/categories",
+D:\ad sense\Tech\tools-website\src\app\routes\contact.tsx            11     path: "/contact",   
+D:\ad sense\Tech\tools-website\src\app\routes\guides.tsx             20     path: "/guides",    
+D:\ad sense\Tech\tools-website\src\app\routes\not-found.tsx          11     path: "/404",       
+D:\ad sense\Tech\tools-website\src\app\routes\privacy.tsx            11     path: "/privacy",   
+D:\ad sense\Tech\tools-website\src\app\routes\terms.tsx              11     path: "/terms",     
+D:\ad sense\Tech\tools-website\src\app\routes\tools.tsx              20     path: "/tools",     
+D:\ad sense\Tech\tools-website\src\app\routes\_index.tsx             11     path: "/",          
+
+
+
+
+========== TOOL LIST PAGE / SITEMAP ==========
+
+FullName                                                    Length
+--------                                                    ------
+D:\ad sense\Tech\tools-website\src\app\routes\tools.tsx       1588
+D:\ad sense\Tech\tools-website\scripts\generate-sitemap.mjs   6461
+
+
+
+
+========== GIT STATUS ==========
+ M package-lock.json
+ M package.json
+ M private/registry/data/tools.json
+ M src/tools/_loaders.ts
+?? _inspect_access.txt
+?? _inspect_log.txt
+?? qa-temporal.mjs
+?? src/tools/iso27001-control-mapping-checker/
+
+========== DONE ==========

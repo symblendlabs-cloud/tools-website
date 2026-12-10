@@ -25,6 +25,7 @@ import { toolLoaders } from "../../tools/_loaders";
 const PREVIEW_TOOLS: ReadonlyArray<{ id: string; label: string }> = [
   { id: "json-yaml-converter", label: "JSON ↔ YAML Converter" },
   { id: "iso27001-control-mapping-checker", label: "ISO 27001 Control Mapping Checker" },
+  { id: "wasm-module-inspector-browser", label: "WASM Module Inspector" },
 ];
 
 export default function DevPreviewIndex() {

@@ -2,7 +2,7 @@
   {
     "id": "json-yaml-converter",
     "slug": "json-yaml-converter",
-    "name": "JSON ↔ YAML Converter",
+    "name": "JSON → YAML Converter",
     "description": "Convert between JSON and YAML formats in your browser.",
     "categoryId": "data-conversion",
     "status": "ready",
@@ -395,5 +395,203 @@
     "metadata": {
       "notes": "Step 9. Browser-only cluster sizing calculator. Depends on mathjs for TB-safe arithmetic and recharts for the utilization chart; both are lazy-loaded in the tool chunk. Testing/private until browser verified on localhost."
     }
+  },
+  {
+    "id": "gcp-iam-policy-auditor-browser",
+    "slug": "gcp-iam-policy-auditor-browser",
+    "name": "GCP IAM Policy Auditor",
+    "description": "Paste a GCP IAM policy JSON and optional custom role definitions to compute an effective-permission matrix, flag public exposure (allUsers / allAuthenticatedUsers), highlight advisory risky permissions, and probe individual members. Browser-only, no network.",
+    "categoryId": "developer-utilities",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/gcp-iam-policy-auditor-browser/index.tsx",
+      "exportName": "GcpIamPolicyAuditorBrowser"
+    },
+    "contentId": "gcp-iam-policy-auditor-browser",
+    "tags": [
+      "gcp",
+      "iam",
+      "policy",
+      "security",
+      "cloud",
+      "auditor",
+      "permissions"
+    ],
+"metadata": {
+      "notes": "Step 9. Browser-only IAM policy auditor. No external libraries; pure JSON parsing and local logic. Testing/private until browser verified on localhost."
+    }
+  },
+  {
+    "id": "github-actions-workflow-visualizer",
+    "slug": "github-actions-workflow-visualizer",
+    "name": "GitHub Actions Workflow Visualizer",
+    "description": "Paste a GitHub Actions workflow YAML to render the job DAG, triggers, matrix summary, and diagnostics. Browser-only, no network.",
+    "categoryId": "developer-utilities",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/github-actions-workflow-visualizer/index.tsx",
+      "exportName": "GithubActionsWorkflowVisualizer"
+    },
+    "contentId": "github-actions-workflow-visualizer",
+    "tags": [
+      "github-actions",
+      "ci-cd",
+      "workflow",
+      "yaml",
+      "dag",
+      "visualizer"
+    ],
+    "metadata": {
+      "notes": "Step 9. Browser-only workflow visualizer. Uses yaml (already in deps) plus a local pure-SVG DAG layout; no reactflow. Testing/private until browser verified on localhost."
+    }
+  },
+  {
+    "id": "kubernetes-manifest-yaml-validator",
+    "slug": "kubernetes-manifest-yaml-validator",
+    "name": "Kubernetes Manifest YAML Validator",
+    "description": "Paste multi-document Kubernetes YAML manifests to validate required fields, apiVersion/kind pairing, deprecated APIs, namespaces, labels, containers, and duplicates. Browser-only, no network.",
+    "categoryId": "developer-utilities",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/kubernetes-manifest-yaml-validator/index.tsx",
+      "exportName": "KubernetesManifestYamlValidator"
+    },
+    "contentId": "kubernetes-manifest-yaml-validator",
+    "tags": [
+      "kubernetes",
+      "yaml",
+      "manifest",
+      "validator",
+      "k8s",
+      "devops"
+    ],
+"metadata": {
+      "notes": "Step 9. Browser-only K8s manifest validator. Uses yaml (already in deps); pure-TS checks; no monaco/jsonschema. Testing/private until browser verified on localhost."
+    }
+  },
+  {
+    "id": "mongodb-query-playground-browser",
+    "slug": "mongodb-query-playground-browser",
+    "name": "MongoDB Query Playground",
+    "description": "Paste a JSON collection and a MongoDB find or aggregate query to simulate matching and pipeline stages in your browser. No network, no real database.",
+    "categoryId": "developer-utilities",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/mongodb-query-playground-browser/index.tsx",
+      "exportName": "MongodbQueryPlaygroundBrowser"
+    },
+    "contentId": "mongodb-query-playground-browser",
+    "tags": [
+      "mongodb",
+      "mql",
+      "query",
+      "playground",
+      "aggregation",
+      "developer"
+    ],
+    "metadata": {
+      "notes": "Step 9. Browser-only MQL subset simulator. Pure-TS parser and evaluator; no deps. Testing/private until browser verified on localhost."
+    }
+  }
+,
+  {
+    "id": "servicenow-query-builder-ui",
+    "slug": "servicenow-query-builder-ui",
+    "name": "ServiceNow Query Builder",
+    "description": "Build or decode ServiceNow encoded queries (sysparm_query) from visual conditions. Browser-only, no network.",
+    "categoryId": "developer-utilities",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/servicenow-query-builder-ui/index.tsx",
+      "exportName": "ServicenowQueryBuilderUi"
+    },
+    "contentId": "servicenow-query-builder-ui",
+    "tags": [
+      "servicenow",
+      "encoded-query",
+      "sysparm-query",
+      "query-builder",
+      "developer"
+    ],
+    "metadata": {
+    "notes": "Browser-only ServiceNow encoded query builder/decoder. Pure-TS; no deps."    }
+  },
+  {
+    "id": "prisma-schema-visualizer-erd",
+    "slug": "prisma-schema-visualizer-erd",
+    "name": "Prisma Schema Visualizer (ERD)",
+    "description": "Paste a Prisma schema to render an entity-relationship diagram, model fields, relations, enums, and diagnostics in your browser. No network, no execution.",
+    "categoryId": "developer-utilities",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/prisma-schema-visualizer-erd/index.tsx",
+      "exportName": "PrismaSchemaVisualizerErd"
+    },
+    "contentId": "prisma-schema-visualizer-erd",
+    "tags": [
+      "prisma",
+      "erd",
+      "schema",
+      "visualizer",
+      "database",
+      "developer-tools"
+    ],
+    "metadata": {
+      "notes": "Step 9. Browser-only Prisma schema parser + SVG ERD (no deps, no reactflow). Testing/private until browser verified on localhost."
+    }
+  },
+  {
+    "id": "terraform-hcl-to-json-converter",
+    "slug": "terraform-hcl-to-json-converter",
+    "name": "Terraform HCL to JSON Converter",
+    "description": "Convert Terraform HCL (.tf) source into structured JSON with diagnostics. Browser-only, no network.",
+    "categoryId": "data-conversion",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/terraform-hcl-to-json-converter/index.tsx",
+      "exportName": "TerraformHclToJsonConverter"
+    },
+    "contentId": "terraform-hcl-to-json-converter",
+    "tags": [
+      "terraform",
+      "hcl",
+      "json",
+      "converter",
+      "infrastructure-as-code",
+      "developer"
+    ],
+    "metadata": {
+      "notes": "Step 12. Browser-only HCL lexer/parser + JSON emitter (no deps). Public after Step 11 verification."    }
+  },
+  {
+    "id": "vlan-subnet-allocation-planner",
+    "slug": "vlan-subnet-allocation-planner",
+    "name": "VLAN Subnet Allocation Planner",
+    "description": "Plan VLAN-to-subnet allocation across a parent CIDR with size-aligned subnets, gateways, and usable ranges. Browser-only, no network.",
+    "categoryId": "developer-utilities",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/vlan-subnet-allocation-planner/index.tsx",
+      "exportName": "VlanSubnetAllocationPlanner"
+    },
+    "contentId": "vlan-subnet-allocation-planner",
+    "tags": [
+      "vlan",
+      "subnet",
+      "cidr",
+      "ipv4",
+      "network-planning",
+      "developer-tools"
+    ],
+    "metadata": {
+      "notes": "Step 12. Browser-only IPv4 subnet planner (no deps). Public after Step 11 verification."    }
   }
 ]

@@ -19,4 +19,12 @@ export const toolLoaders: Record<string, ToolModuleLoader> = {
   "soc2-trust-services-audit-checklist": () => import("./soc2-trust-services-audit-checklist/index"),
   "bazel-buildfile-linter-formatter": () => import("./bazel-buildfile-linter-formatter/index"),
   "nutanix-ahv-cluster-calculator": () => import("./nutanix-ahv-cluster-calculator/index"),
+  "gcp-iam-policy-auditor-browser": () => import("./gcp-iam-policy-auditor-browser/index"),
+  "github-actions-workflow-visualizer": () => import("./github-actions-workflow-visualizer/index"),
+  "kubernetes-manifest-yaml-validator": () => import("./kubernetes-manifest-yaml-validator/index"),
+  "mongodb-query-playground-browser": () => import("./mongodb-query-playground-browser/index"),
+  "servicenow-query-builder-ui": () => import("./servicenow-query-builder-ui/index"),
+  "prisma-schema-visualizer-erd": () => import("./prisma-schema-visualizer-erd/index"),
+  "terraform-hcl-to-json-converter": () => import("./terraform-hcl-to-json-converter/index"),
+  "vlan-subnet-allocation-planner": () => import("./vlan-subnet-allocation-planner/index"),
 };

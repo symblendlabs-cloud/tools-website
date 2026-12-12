@@ -77,7 +77,9 @@ function parseError(target: FormatId, message: string): Reason {
 }
 
 function asNode(value: unknown): AstNode | null {
-  return typeof value === "object" && value !== null ? (value as AstNode) : null;
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as AstNode)
+    : null;
 }
 
 function asArray(value: unknown): unknown[] {
@@ -113,6 +115,7 @@ function columnFromExpr(value: unknown): NormColumn | null {
   const table = node.table;
   const name = typeof column === "string" ? column : asString(asNode(column)?.expr) ?? null;
   if (name === null) return null;
+  if (name === "*") return null;
   const tableName = typeof table === "string" ? table : null;
   return { name: stripQuotes(name), table: tableName !== null ? stripQuotes(tableName) : null };
 }
@@ -121,11 +124,18 @@ function exprFromValue(value: unknown): NormExpr {
   const node = asNode(value);
   if (node === null) return { kind: "unsupported", unsupportedType: "unknown" };
 
-  const col = columnFromExpr(value);
-  if (col !== null) return { kind: "column", column: col };
-
   const type = asString(node.type);
   const raw = node.value;
+
+  if (type === "column_ref" && typeof node.column === "string" && node.column === "*") {
+    return { kind: "star" };
+  }
+  if (type === "star") {
+    return { kind: "star" };
+  }
+
+  const col = columnFromExpr(value);
+  if (col !== null) return { kind: "column", column: col };
 
   if (type === "number") {
     const n = asNumber(raw);
@@ -144,12 +154,6 @@ function exprFromValue(value: unknown): NormExpr {
     return { kind: "boolean", booleanValue: raw === true || raw === "true" || raw === 1 };
   }
   if (type === "null") return { kind: "null" };
-  if (type === "star") {
-    return { kind: "star" };
-  }
-  if (type === "column_ref" && asString(node.column) === "*") {
-    return { kind: "star" };
-  }
   if (type === "aggr_func") {
     const name = asString(node.name);
     const distinct = node.distinct === "DISTINCT" || node.distinct === true;
@@ -292,6 +296,12 @@ function joinKindFromNode(node: AstNode): NormJoinKind {
 }
 
 function joinsFromFrom(value: unknown): { base: NormTableRef; joins: NormJoin[] } | null {
+  if (Array.isArray(value)) {
+    const first = value[0];
+    const base = tableRefFromNode(first);
+    if (base === null) return null;
+    return { base, joins: [] };
+  }
   const node = asNode(value);
   if (node === null) return null;
   if (asString(node.type) === "join") {
@@ -355,16 +365,32 @@ function limitFromNode(limit: unknown, offset: unknown): { limit: number | null;
   let off: number | null = null;
   if (limitNode !== null) {
     const v = limitNode.value;
-    lim = asNumber(v);
-    if (lim === null && typeof v === "string") lim = Number.parseInt(v, 10);
+    if (Array.isArray(v) && v.length > 0) {
+      const first = asNode(v[0]);
+      if (first !== null) {
+        lim = asNumber(first.value);
+        if (lim === null && typeof first.value === "string") lim = Number.parseInt(first.value, 10);
+      }
+    } else {
+      lim = asNumber(v);
+      if (lim === null && typeof v === "string") lim = Number.parseInt(v, 10);
+    }
     if (lim !== null && Number.isNaN(lim)) lim = null;
   } else if (typeof limit === "number") {
     lim = limit;
   }
   if (offsetNode !== null) {
     const v = offsetNode.value;
-    off = asNumber(v);
-    if (off === null && typeof v === "string") off = Number.parseInt(v, 10);
+    if (Array.isArray(v) && v.length > 0) {
+      const first = asNode(v[0]);
+      if (first !== null) {
+        off = asNumber(first.value);
+        if (off === null && typeof first.value === "string") off = Number.parseInt(first.value, 10);
+      }
+    } else {
+      off = asNumber(v);
+      if (off === null && typeof v === "string") off = Number.parseInt(v, 10);
+    }
     if (off !== null && Number.isNaN(off)) off = null;
   } else if (typeof offset === "number") {
     off = offset;
@@ -379,7 +405,10 @@ function selectFromAst(node: AstNode): NormalizedSelect {
     joins: [],
   };
   const distinctRaw = node.distinct;
-  const distinct = distinctRaw !== null && distinctRaw !== undefined && distinctRaw !== "ALL";
+  const distinct =
+    distinctRaw !== null &&
+    distinctRaw !== undefined &&
+    (typeof distinctRaw === "object" ? asString((distinctRaw as AstNode).type) !== null : distinctRaw !== "ALL");
   const unsupported: NormUnsupported[] = [];
   if (node.with !== undefined && node.with !== null) {
     unsupported.push({ kind: "unsupported", construct: "with (CTE)" });
@@ -484,7 +513,10 @@ function statementFromAst(node: AstNode): NormalizedStatement {
       return { kind: "update", update };
     }
     case "delete": {
-      const table = tableRefFromNode(node.from) ?? { table: "unknown", schema: null, alias: null };
+      const fromValue = node.from;
+      const table =
+        tableRefFromNode(Array.isArray(fromValue) ? fromValue[0] : fromValue) ??
+        { table: "unknown", schema: null, alias: null };
       const del: NormalizedDelete = {
         kind: "delete",
         table,

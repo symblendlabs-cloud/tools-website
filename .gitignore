@@ -54,3 +54,18 @@ playwright-report/
 test-results/
 blob-report/
 .playwright/
+
+# anchor: build
+build/.prerender-cache.json
+
+# Build output
+build/
+# anchor: build
+build/.prerender-cache.json
+
+# Variant manifest cache
+.cache/
+# anchor: .cache
+
+# Node
+node_modules/

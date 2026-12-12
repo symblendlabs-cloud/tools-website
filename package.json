@@ -13,6 +13,7 @@
     "isbot": "5.2.2",
     "lucide-react": "1.71.0",
     "mathjs": "15.3.0",
+    "node-sql-parser": "5.4.0",
     "papaparse": "5.7.1",
     "prismjs": "1.30.0",
     "react": "19.3.1",

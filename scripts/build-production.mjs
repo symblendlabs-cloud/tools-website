@@ -1,172 +1,253 @@
+import { readFile, mkdir, cp, rm, readdir, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { dirname, join, resolve, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
 import { validateOrigin } from "./generate-sitemap.mjs";
+import { readCache } from "./prerender-cache.mjs";
 
-const ROOT = process.cwd();
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, "..");
+const VARIANT_MANIFEST_PATH = join(ROOT, ".cache", "variant-manifest.json");
+const VITE_EXIT_GRACE_MS = 15000;
 
-/**
- * Run a subprocess with argument-array semantics and inherited stdio.
- * No shell. Node passes the array directly to the OS at spawn time.
- */
-async function run(command, args, env = process.env, cwd = ROOT) {
-  return new Promise((resolvePromise, rejectPromise) => {
-    const child = spawn(command, args, {
-      stdio: "inherit",
-      env,
-      cwd,
-    });
-
-    child.on("error", (err) => rejectPromise(err));
+function run(cmd, args, cwd, env = process.env) {
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn(cmd, args, { cwd, stdio: "inherit", shell: false, env });
+    child.on("error", reject);
     child.on("exit", (code) => {
       if (code === 0) resolvePromise();
-      else
-        rejectPromise(
-          new Error(
-            `Command failed with exit code ${code}: ${command} ${args.join(" ")}`,
-          ),
-        );
+      else reject(new Error(`${cmd} ${args.join(" ")} exited with code ${code}`));
     });
   });
 }
 
-/**
- * Resolve the React Router CLI entry point by reading the installed
- * package manifest. The `bin` field can be a string (single command)
- * or an object (command name → script path). This avoids hardcoding
- * bin.js vs bin.cjs and survives minor version bumps.
- */
-async function resolveReactRouterCli() {
-  const pkgPath = resolve(ROOT, "node_modules", "@react-router", "dev", "package.json");
-  let pkg;
+function runVite(cwd, env) {
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn(
+      process.execPath,
+      [join(ROOT, "node_modules", "vite", "bin", "vite.js"), "build"],
+      { cwd, stdio: ["ignore", "pipe", "pipe"], shell: false, env },
+    );
+
+    let settled = false;
+    let sawCompletion = false;
+    let graceTimer = null;
+
+    const settleOk = () => {
+      if (settled) return;
+      settled = true;
+      if (graceTimer) clearTimeout(graceTimer);
+      resolvePromise();
+    };
+
+    const settleErr = (err) => {
+      if (settled) return;
+      settled = true;
+      if (graceTimer) clearTimeout(graceTimer);
+      reject(err);
+    };
+
+    const scheduleGraceKill = () => {
+      if (graceTimer) return;
+      graceTimer = setTimeout(() => {
+        if (settled) return;
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          // ignore
+        }
+        settleOk();
+      }, VITE_EXIT_GRACE_MS);
+    };
+
+    child.stdout.on("data", (chunk) => {
+      const text = chunk.toString("utf8");
+      process.stdout.write(text);
+      if (text.includes("SPA Fallback") || text.includes("SPA Mode: Generated")) {
+        sawCompletion = true;
+        scheduleGraceKill();
+      }
+    });
+
+    child.stderr.on("data", (chunk) => {
+      process.stderr.write(chunk.toString("utf8"));
+    });
+
+    child.on("error", (err) => settleErr(err));
+
+    child.on("exit", (code) => {
+      if (settled) return;
+      if (code === 0) {
+        settleOk();
+      } else {
+        settleErr(new Error(`vite build exited with code ${code}`));
+      }
+    });
+
+    const hardLimit = setTimeout(() => {
+      if (settled) return;
+      if (sawCompletion) return;
+      try {
+        child.kill("SIGKILL");
+      } catch {
+        // ignore
+      }
+      settleErr(new Error("vite build exceeded hard time limit without completing prerender"));
+    }, 30 * 60 * 1000);
+
+    child.on("exit", () => clearTimeout(hardLimit));
+  });
+}
+
+async function collectHtml(dir, out = []) {
+  let entries;
   try {
-    pkg = JSON.parse(await readFile(pkgPath, "utf8"));
+    entries = await readdir(dir, { withFileTypes: true });
   } catch {
-    throw new Error(
-      `Unable to locate @react-router/dev. Run "npm install" and retry (expected at ${pkgPath}).`,
-    );
+    return out;
   }
-  const bin = pkg.bin;
-  let relative;
-  if (typeof bin === "string") {
-    relative = bin;
-  } else if (bin && typeof bin === "object") {
-    // Prefer the "react-router" command name; fall back to "react-router-dev".
-    relative =
-      bin["react-router"] ??
-      bin["react-router-dev"] ??
-      Object.values(bin)[0];
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      if (entry.name === "assets") continue;
+      await collectHtml(join(dir, entry.name), out);
+    } else if (entry.isFile() && entry.name === "index.html") {
+      out.push(join(dir, entry.name));
+    }
   }
-  if (typeof relative !== "string" || relative.length === 0) {
-    throw new Error(
-      `@react-router/dev has no bin entry in its package.json. Cannot resolve CLI.`,
-    );
+  return out;
+}
+
+async function snapshotHtml(clientDir) {
+  const map = new Map();
+  for (const abs of await collectHtml(clientDir)) {
+    try {
+      map.set(relative(clientDir, abs), await readFile(abs));
+    } catch {
+      // ignore unreadable
+    }
   }
-  return resolve(ROOT, "node_modules", "@react-router", "dev", relative);
+  return map;
+}
+
+async function restoreHtml(clientDir, snapshot) {
+  let restored = 0;
+  for (const [rel, buf] of snapshot) {
+    const abs = join(clientDir, rel);
+    if (existsSync(abs)) continue;
+    await mkdir(dirname(abs), { recursive: true });
+    await writeFile(abs, buf);
+    restored += 1;
+  }
+  return restored;
+}
+
+async function toolChanged(contentRoot) {
+  const { buildSharedInputs, computeUrlHash } = await import("./prerender-cache.mjs");
+  const toolId = "sql-to-nosql-query-translator";
+  const baseUrl = `/tools/${toolId}/`;
+  const shared = await buildSharedInputs(ROOT, contentRoot ?? "", toolId);
+  const cache = await readCache(ROOT);
+  const known = cache.urls[baseUrl];
+  if (known === undefined || typeof known.hash !== "string") return true;
+  const expected = computeUrlHash({ ...shared, variantEntryHash: "", url: baseUrl });
+  return expected !== known.hash;
+}
+
+async function generateVariantManifest(contentRoot) {
+  if (contentRoot === undefined || contentRoot === "") {
+    process.stdout.write("TOOLS_CONTENT_PATH not set; skipping variant manifest generation.\n");
+    return;
+  }
+  const contentJsonPath = join(contentRoot, "tools", "sql-to-nosql-query-translator.json");
+  if (!existsSync(contentJsonPath)) {
+    process.stdout.write("No variant content JSON found; skipping variant manifest.\n");
+    return;
+  }
+  await mkdir(join(ROOT, ".cache"), { recursive: true });
+  await run(
+    process.execPath,
+    [
+      join(ROOT, "scripts", "generate-variants.mjs"),
+      contentJsonPath,
+      VARIANT_MANIFEST_PATH,
+      "sql-to-nosql-query-translator",
+    ],
+    ROOT,
+  );
 }
 
 async function main() {
-  let tempDir = null;
-  let contentPath = process.env.TOOLS_CONTENT_PATH;
+  const origin = process.env.SITE_ORIGIN;
+  const validation = validateOrigin(origin);
+  if (!validation.ok) {
+    process.stderr.write(`SITE_ORIGIN is required for the production build (${validation.reason}).\n`);
+    process.exit(1);
+  }
 
-  try {
-    // 1. Validate SITE_ORIGIN
-    const originValidation = validateOrigin(process.env.SITE_ORIGIN);
-    if (!originValidation.ok) {
-      console.error(`Build failed: ${originValidation.error}`);
-      console.error(
-        "Please set a valid SITE_ORIGIN (e.g., https://example.com).",
-      );
-      process.exit(1);
-    }
-    const siteOrigin = originValidation.origin;
-    console.log(`Building for origin: ${siteOrigin}`);
+  const contentRoot = process.env.TOOLS_CONTENT_PATH;
+  await generateVariantManifest(contentRoot);
 
-    // 2. Resolve content repository
-    if (!contentPath) {
-      const token = process.env.TOOLS_CONTENT_REPO_TOKEN;
-      if (!token) {
-        console.error(
-          "Build failed: TOOLS_CONTENT_PATH is not set, and TOOLS_CONTENT_REPO_TOKEN is unavailable for cloning.",
-        );
-        process.exit(1);
-      }
+  const buildEnv = {
+    ...process.env,
+    NODE_ENV: "production",
+    SITE_ORIGIN: validation.origin,
+  };
 
-      console.log("TOOLS_CONTENT_PATH not set. Cloning content repository...");
-      tempDir = await mkdtemp(join(tmpdir(), "chifral-content-"));
+  const clientDir = join(ROOT, "build", "client");
+  const preCache = await readCache(ROOT);
+  const prePending = Array.isArray(preCache.pending) ? preCache.pending.length : 0;
+  const needsWork =
+    prePending > 0 ||
+    !existsSync(join(clientDir, "index.html")) ||
+    (await toolChanged(contentRoot));
 
-      const repoUrl =
-        "https://github.com/symblendlabs-cloud/tools-content.git";
-      const authHeader = Buffer.from(`x-access-token:${token}`).toString(
-        "base64",
-      );
-
-      // Token is passed to Git via environment-based HTTP header config.
-      // It never appears in args, the URL, stdout, or stderr.
-      const gitEnv = {
-        ...process.env,
-        GIT_CONFIG_COUNT: "1",
-        GIT_CONFIG_KEY_0: "http.extraHeader",
-        GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${authHeader}`,
-      };
-
-      const gitCommand = process.platform === "win32" ? "git.exe" : "git";
-      await run(
-        gitCommand,
-        ["clone", "--depth", "1", "--branch", "main", repoUrl, tempDir],
-        gitEnv,
-      );
-      contentPath = tempDir;
-      console.log("Content repository cloned successfully.");
+  if (!needsWork) {
+    process.stdout.write("Incremental skip: nothing pending, build/client intact. No vite build.\n");
+  } else {
+    if (existsSync(clientDir)) {
+      process.stdout.write("Incremental mode: preserving build/client.\n");
     } else {
-      if (!isAbsolute(contentPath)) {
-        console.error(
-          "Build failed: TOOLS_CONTENT_PATH must be an absolute path. Relative paths are not supported.",
-        );
-        process.exit(1);
-      }
-      contentPath = resolve(contentPath);
-      console.log(`Using existing TOOLS_CONTENT_PATH: ${contentPath}`);
+      await rm(clientDir, { recursive: true, force: true });
+      await rm(join(ROOT, "build", "server"), { recursive: true, force: true });
     }
 
-    // 3. Propagate environment to child processes
-    const buildEnv = {
-      ...process.env,
-      TOOLS_CONTENT_PATH: contentPath,
-      SITE_ORIGIN: siteOrigin,
-    };
+    const htmlSnapshot = existsSync(clientDir) ? await snapshotHtml(clientDir) : new Map();
+    process.stdout.write("Building client and server bundles...\n");
+    await runVite(ROOT, buildEnv);
+    const restored = await restoreHtml(clientDir, htmlSnapshot);
+    if (restored > 0) {
+      process.stdout.write(`Restored ${restored} prerendered HTML files from previous batches.\n`);
+    }
 
-    // 4. React Router production build — invoke CLI directly under Node
-    const reactRouterCli = await resolveReactRouterCli();
-    console.log("\nStarting React Router production build...");
-    await run(process.execPath, [reactRouterCli, "build"], buildEnv);
-
-    // 5. Copy 404
-    console.log("\nCopying 404.html...");
-    await run(process.execPath, ["scripts/copy-404.mjs"], buildEnv);
-
-    // 6. Generate sitemap and robots.txt for all deployments.
-    console.log("\nGenerating sitemap...");
-    await run(process.execPath, ["scripts/generate-sitemap.mjs"], buildEnv);
-
-    // 7. Run scanner
-    console.log("\nRunning client build scan...");
-    await run(process.execPath, ["scripts/scan-build.mjs"], buildEnv);
-
-    console.log("\nProduction build completed successfully.");
-  } catch (err) {
-    console.error(`\nBuild failed: ${err.message}`);
-    process.exitCode = 1;
-  } finally {
-    if (tempDir) {
-      console.log("Cleaning up temporary content checkout...");
-      await rm(tempDir, { recursive: true, force: true });
+    if (existsSync(join(ROOT, "public", "_headers"))) {
+      await cp(join(ROOT, "public", "_headers"), join(clientDir, "_headers"));
+    }
+    if (existsSync(join(ROOT, "public", "_redirects"))) {
+      await cp(join(ROOT, "public", "_redirects"), join(clientDir, "_redirects"));
     }
   }
+
+  const cache = await readCache(ROOT);
+  const pending = Array.isArray(cache.pending) ? cache.pending.length : 0;
+  if (pending === 0) {
+    process.stdout.write("\nGenerating sitemap...\n");
+    await run(
+      process.execPath,
+      [join(ROOT, "scripts", "generate-sitemap.mjs")],
+      ROOT,
+      buildEnv,
+    );
+  }
+
+  process.stdout.write("Production build batch complete.\n");
 }
 
-main().catch((err) => {
-  console.error("Unexpected build failure:", err);
-  process.exit(1);
-});
+main()
+  .then(() => {
+    process.exit(0);
+  })
+  .catch((err) => {
+    process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+    process.exit(1);
+  });

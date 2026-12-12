@@ -27,4 +27,6 @@ export const toolLoaders: Record<string, ToolModuleLoader> = {
   "prisma-schema-visualizer-erd": () => import("./prisma-schema-visualizer-erd/index"),
   "terraform-hcl-to-json-converter": () => import("./terraform-hcl-to-json-converter/index"),
   "vlan-subnet-allocation-planner": () => import("./vlan-subnet-allocation-planner/index"),
+  "promtail-config-yaml-validator": () => import("./promtail-config-yaml-validator/index"),
+  "sql-to-nosql-query-translator": () => import("./sql-to-nosql-query-translator/index"),
 };

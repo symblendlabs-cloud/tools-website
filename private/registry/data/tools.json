@@ -593,5 +593,65 @@
     ],
     "metadata": {
       "notes": "Step 12. Browser-only IPv4 subnet planner (no deps). Public after Step 11 verification."    }
+  },
+  {
+    "id": "promtail-config-yaml-validator",
+    "slug": "promtail-config-yaml-validator",
+    "name": "Promtail Config YAML Validator",
+    "description": "Validate a Promtail config.yaml for required fields, client URLs, scrape config discovery, and pipeline stage syntax. Browser-only, no network.",
+    "categoryId": "developer-utilities",
+    "status": "ready",
+    "visibility": "public",
+    "implementation": {
+      "module": "src/tools/promtail-config-yaml-validator/index.tsx",
+      "exportName": "PromtailConfigYamlValidator"
+    },
+    "contentId": "promtail-config-yaml-validator",
+    "tags": [
+      "promtail",
+      "loki",
+      "yaml",
+      "validator",
+      "observability",
+      "developer-tools"
+    ],
+    "metadata": {
+      "notes": "Step 9. Browser-only Promtail config linter (yaml dep only). Private until browser test passes."
+    }
+  },
+  {
+  "id": "sql-to-nosql-query-translator",
+  "slug": "sql-to-nosql-query-translator",
+  "name": "SQL to NoSQL Query Translator",
+  "description": "Translate queries between 13 SQL dialects (PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, SQLite, Snowflake, BigQuery, Redshift, ClickHouse, DuckDB, Spark SQL, Hive) and 12 NoSQL engines (MongoDB, DynamoDB, Cassandra CQL, Couchbase N1QL, Elasticsearch DSL, Firestore, CouchDB Mango, Cosmos DB SQL, ArangoDB AQL, Neo4j Cypher, InfluxDB Flux, Redis RediSearch), covering SELECT, DML, and common DDL. Browser-only, no network.",
+  "categoryId": "data-conversion",
+  "status": "ready",
+  "visibility": "public",
+  "implementation": {
+    "module": "src/tools/sql-to-nosql-query-translator/index.tsx",
+    "exportName": "SqlToNosqlQueryTranslator"
+  },
+  "contentId": "sql-to-nosql-query-translator",
+  "tags": [
+    "sql",
+    "nosql",
+    "mongodb",
+    "dynamodb",
+    "cassandra",
+    "couchbase",
+    "elasticsearch",
+    "firestore",
+    "couchdb",
+    "cosmosdb",
+    "arangodb",
+    "neo4j",
+    "influxdb",
+    "redis",
+    "query-translation",
+    "data-conversion"
+  ],
+  "metadata": {
+    "notes": "Browser-only multi-direction query translator (SQL-SQL, SQL-NoSQL, NoSQL-NoSQL). node-sql-parser is lazy-loaded per dialect. Variants are routes under the tool slug generated from content JSON variants[]."
   }
+}
 ]

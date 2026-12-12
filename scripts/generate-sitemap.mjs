@@ -1,59 +1,44 @@
-import { readdir, writeFile, mkdir } from "node:fs/promises";
-import { resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+import { readFile, readdir, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const ROOT = process.cwd();
-const BUILD_CLIENT = resolve(ROOT, "build", "client");
-const DEV_PREVIEW_DIR = "__dev-preview";
-const NOT_FOUND_DIR = "404";
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const DEFAULT_BUILD_CLIENT_DIR = join(ROOT, "build", "client");
+const VARIANT_MANIFEST_PATH = join(ROOT, ".cache", "variant-manifest.json");
 
-/**
- * Validate and normalize SITE_ORIGIN.
- * Accepts only a bare HTTPS origin. Rejects credentials, paths, query strings,
- * fragments, whitespace-only values, and non-HTTPS schemes.
- * Returns { ok: true, origin } or { ok: false, error }.
- */
+const EXCLUDED_DIRS = new Set(["404", "__dev-preview"]);
+
 export function validateOrigin(raw) {
   if (typeof raw !== "string") {
-    return { ok: false, error: "SITE_ORIGIN is required." };
+    return { ok: false, reason: "origin must be a string" };
   }
   const trimmed = raw.trim();
-  if (trimmed.length === 0) {
-    return { ok: false, error: "SITE_ORIGIN is required." };
+  if (trimmed === "") {
+    return { ok: false, reason: "origin must not be empty" };
   }
-
-  let url;
+  let parsed;
   try {
-    url = new URL(trimmed);
+    parsed = new URL(trimmed);
   } catch {
-    return { ok: false, error: "SITE_ORIGIN is not a valid URL." };
+    return { ok: false, reason: "origin is not a valid URL" };
   }
-
-  if (url.protocol !== "https:") {
-    return { ok: false, error: "SITE_ORIGIN must use HTTPS." };
+  if (parsed.protocol !== "https:") {
+    return { ok: false, reason: "origin must use https" };
   }
-  if (url.username !== "" || url.password !== "") {
-    return { ok: false, error: "SITE_ORIGIN must not contain credentials." };
+  if (parsed.username !== "" || parsed.password !== "") {
+    return { ok: false, reason: "origin must not contain credentials" };
   }
-  if (url.pathname !== "/") {
-    return { ok: false, error: "SITE_ORIGIN must not contain a path." };
+  if (parsed.pathname !== "/" && parsed.pathname !== "") {
+    return { ok: false, reason: "origin must not contain a path" };
   }
-  if (url.search !== "") {
-    return { ok: false, error: "SITE_ORIGIN must not contain a query string." };
+  if (parsed.search !== "" || parsed.hash !== "") {
+    return { ok: false, reason: "origin must not contain a query or fragment" };
   }
-  if (url.hash !== "") {
-    return { ok: false, error: "SITE_ORIGIN must not contain a fragment." };
-  }
-
-  // url.origin normalizes to scheme://host[:port], no trailing slash,
-  // no path, no credentials, no query, no fragment.
-  return { ok: true, origin: url.origin };
+  const origin = parsed.port === "" ? `${parsed.protocol}//${parsed.hostname}` : `${parsed.protocol}//${parsed.hostname}:${parsed.port}`;
+  return { ok: true, origin };
 }
 
-/**
- * Recursively find index.html files under dir, excluding the dev preview
- * and 404 directories.
- */
 export async function findIndexFiles(dir, results = []) {
   let entries;
   try {
@@ -62,199 +47,163 @@ export async function findIndexFiles(dir, results = []) {
     return results;
   }
   for (const entry of entries) {
-    const fullPath = `${dir}${sep}${entry.name}`;
     if (entry.isDirectory()) {
-      if (entry.name === DEV_PREVIEW_DIR) continue;
-      if (entry.name === NOT_FOUND_DIR) continue;
-      await findIndexFiles(fullPath, results);
+      if (EXCLUDED_DIRS.has(entry.name)) continue;
+      await findIndexFiles(join(dir, entry.name), results);
     } else if (entry.isFile() && entry.name === "index.html") {
-      results.push(fullPath);
+      results.push(join(dir, entry.name));
     }
   }
   return results;
 }
 
-/**
- * Convert a full path to build/client/index.html into a URL path.
- * Root index.html maps to "/". Nested index.html maps to its directory path.
- * Existing behavior: root already maps to "/"; this is preserved and
- * covered by regression tests.
- */
 export function toUrlPath(fullPath, buildClientDir) {
-  const rel = fullPath
-    .slice(buildClientDir.length)
-    .replace(/^[\\/]+/, "")
-    .replace(/(?:^|[\\/])index\.html$/, "")
-    .replace(/\\/g, "/");
-  if (rel === "") return "/";
-  const trimmed = rel.replace(/\/+$/, "");
-  return `/${trimmed}/`;
+  const rel = relative(buildClientDir, fullPath).split(sep).join("/");
+  if (rel === "index.html") return "/";
+  const withoutIndex = rel.replace(/\/index\.html$/, "");
+  return `/${withoutIndex}/`;
 }
 
-/**
- * Deterministic sort: root "/" first, then alphabetical.
- */
-export function sortUrls(urls) {
-  return [...urls].sort((a, b) => {
-    if (a === "/") return -1;
-    if (b === "/") return 1;
-    return a < b ? -1 : a > b ? 1 : 0;
-  });
-}
-
-/**
- * Build the sitemap XML string. Preserves existing format.
- */
-export function buildSitemapXml(urls, origin, basePath = "/") {
-  if (urls.length === 0) {
-    throw new Error("No eligible pages found in build/client. Nothing to write.");
-  }
-
-  const prefix = normalizeBasePath(basePath);
-  const normalizedSet = new Set();
-
-  for (const u of urls) {
-    if (u === "/") {
-      normalizedSet.add("/");
-      continue;
-    }
-
-    const stripped = u.replace(/\/+/g, "/").replace(/\/+$/, "");
-    normalizedSet.add(`${stripped}/`);
-  }
-
-  const sorted = sortUrls(Array.from(normalizedSet));
-
-  return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...sorted.map((path) => {
-      const loc = `${origin}${prefix}${path}`;
-      return `<url><loc>${loc}</loc></url>`;
-    }),
-    "</urlset>",
-    "",
-  ].join("\n");
-}
-
-/**
- * Normalize an optional deployment base path.
- * "/" means domain-root deployment; "/tools-website/" means project Pages.
- */
 export function normalizeBasePath(raw = "/") {
-  if (typeof raw !== "string" || raw === "undefined") return "";
-
+  if (typeof raw !== "string") return "";
   const trimmed = raw.trim();
-  if (!trimmed || trimmed === "/") return "";
-
-  return `/${trimmed.replace(/^\/+|\/+$/g, "")}`;
+  if (trimmed === "" || trimmed === "/") return "";
+  const withLeading = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  return withLeading.replace(/\/+$/, "");
 }
-/**
- * Build robots.txt content. Preserves existing format.
- */
-export function buildRobotsTxt(origin, basePath = "/") {
-  const prefix = normalizeBasePath(basePath);
 
+export function sortUrls(urls) {
+  const seen = new Set();
+  const unique = [];
+  for (const url of urls) {
+    const collapsed = url.replace(/\/{2,}/g, "/");
+    if (!seen.has(collapsed)) {
+      seen.add(collapsed);
+      unique.push(collapsed);
+    }
+  }
+  const rest = unique.filter((u) => u !== "/");
+  rest.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return unique.includes("/") ? ["/", ...rest] : rest;
+}
+
+function withTrailingSlash(url) {
+  if (url === "/") return "/";
+  return url.endsWith("/") ? url : `${url}/`;
+}
+
+function underBase(url, base) {
+  if (base === "") return true;
+  return url === base || url === `${base}/` || url.startsWith(`${base}/`);
+}
+
+function stripBasePath(url, base) {
+  if (base === "") return url;
+  if (url === base || url === `${base}/`) return "/";
+  if (url.startsWith(`${base}/`)) return url.slice(base.length);
+  return url;
+}
+
+export function buildSitemapXml(urls, origin, basePath = "/") {
+  const base = normalizeBasePath(basePath);
+  const sorted = sortUrls(urls);
+  if (sorted.length === 0) {
+    throw new Error("No eligible pages found to build a sitemap.");
+  }
+  const normalized = [];
+  const seen = new Set();
+  for (const url of sorted) {
+    const withSlash = withTrailingSlash(url);
+    if (!seen.has(withSlash)) {
+      seen.add(withSlash);
+      normalized.push(withSlash);
+    }
+  }
+  const rest = normalized.filter((u) => u !== "/");
+  rest.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const ordered = normalized.includes("/") ? ["/", ...rest] : rest;
+
+  const lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
+  for (const url of ordered) {
+    lines.push(`  <url><loc>${origin}${base}${url}</loc></url>`);
+  }
+  lines.push("</urlset>");
+  return lines.join("\n");
+}
+
+export function buildRobotsTxt(origin, basePath = "/") {
+  const base = normalizeBasePath(basePath);
   return [
     "User-agent: *",
-    "Allow: /",
-    `Disallow: ${prefix}/__dev-preview`,
-    `Disallow: ${prefix}/404`,
-    "",
-    `Sitemap: ${origin}${prefix}/sitemap.xml`,
+    `Disallow: ${base}/__dev-preview`,
+    `Disallow: ${base}/404`,
+    `Sitemap: ${origin}${base}/sitemap.xml`,
     "",
   ].join("\n");
 }
 
-/**
- * Generate sitemap.xml and robots.txt into the given buildClientDir.
- * Exported for tests. Does not call process.exit.
- */
-export async function generate({ buildClientDir, origin, basePath = "/" }) {
-  const normalizedBasePath = normalizeBasePath(basePath);
-
-  // Scan only the actual deployment directory.
-  const deploymentDir = normalizedBasePath
-    ? resolve(buildClientDir, normalizedBasePath.slice(1))
-    : buildClientDir;
-
-  const indexFiles = await findIndexFiles(deploymentDir);
-  const urls = indexFiles
-    .map((f) => toUrlPath(f, deploymentDir))
-    .filter((p) => !p.startsWith("/__dev") && p !== "/404" && p !== "/404/");
-
-  if (urls.length === 0) {
-    throw new Error("No eligible pages found in deployment directory. Nothing to write.");
-  }
-
-  const sitemapXml = buildSitemapXml(urls, origin, basePath);
-  const robotsTxt = buildRobotsTxt(origin, basePath);
-
-  // Always write root copies.
-  await writeFile(resolve(buildClientDir, "sitemap.xml"), sitemapXml, "utf8");
-  await writeFile(resolve(buildClientDir, "robots.txt"), robotsTxt, "utf8");
-
-  if (normalizedBasePath) {
-    // GitHub Pages: write copies inside the actual project deployment folder.
-    await mkdir(deploymentDir, { recursive: true });
-    await writeFile(resolve(deploymentDir, "sitemap.xml"), sitemapXml, "utf8");
-    await writeFile(resolve(deploymentDir, "robots.txt"), robotsTxt, "utf8");
-  } else {
-    // Cloudflare Pages: generate internal rewrites only for root deployment.
-    const redirectRules = [
-      ...urls
-        .filter((path) => path !== "/")
-        .map((path) => `${path.replace(/\/+$/, "")} ${path} 200`),
-      "/sitemap.xml/ /sitemap.xml 200",
-      "/robots.txt/ /robots.txt 200",
-    ];
-
-    await writeFile(
-      resolve(buildClientDir, "_redirects"),
-      `${redirectRules.join("\n")}\n`,
-      "utf8",
-    );
-  }
-
-  return { urlCount: urls.length };
-}
-
-async function main() {
-
-  const validation = validateOrigin(process.env.SITE_ORIGIN);
-  if (!validation.ok) {
-    console.error(validation.error);
-    console.error(
-      "Set SITE_ORIGIN to the production origin (e.g., https://example.com) and re-run.",
-    );
-    process.exit(1);
-  }
-
+async function loadVariantUrls() {
+  if (!existsSync(VARIANT_MANIFEST_PATH)) return [];
   try {
-  const { urlCount } = await generate({
-  buildClientDir: BUILD_CLIENT,
-  origin: validation.origin,
-  basePath: process.env.VITE_BASE_PATH || "/",
-});
-    console.log(
-      `Sitemap generated: ${urlCount} URLs. robots.txt written. Origin: ${validation.origin}`,
-    );
-  } catch (err) {
-    console.error(err.message);
-    process.exit(1);
+    const raw = await readFile(VARIANT_MANIFEST_PATH, "utf8");
+    const data = JSON.parse(raw);
+    const variants = Array.isArray(data.variants) ? data.variants : [];
+    const urls = [];
+    for (const v of variants) {
+      if (typeof v.slug !== "string" || v.slug === "") continue;
+      if (typeof v.toolSlug !== "string" || v.toolSlug === "") continue;
+      urls.push(`/tools/${v.toolSlug}/${v.slug}/`);
+    }
+    return urls;
+  } catch {
+    return [];
   }
 }
 
-// Entry-point guard: only run main() when this file is executed directly.
-const isEntryPoint =
-  process.argv[1] !== undefined &&
-  import.meta.url === pathToFileURL(process.argv[1]).href;
+export async function generate({ buildClientDir = DEFAULT_BUILD_CLIENT_DIR, origin, basePath = "/" }) {
+  const validation = validateOrigin(origin);
+  if (!validation.ok) {
+    throw new Error(`Invalid origin: ${validation.reason}`);
+  }
+  const base = normalizeBasePath(basePath);
+  const outputDir = base === "" ? buildClientDir : join(buildClientDir, base.slice(1));
 
-if (isEntryPoint) {
-  main().catch((err) => {
-    console.error("Sitemap generation failed:", err.message);
-    process.exit(1);
-  });
+  const files = await findIndexFiles(buildClientDir);
+  const discovered = files.map((f) => toUrlPath(f, buildClientDir));
+  const filtered = base === "" ? discovered : discovered.filter((u) => underBase(u, base));
+  const stripped = filtered.map((u) => stripBasePath(u, base));
+  const variantUrls =
+    buildClientDir === DEFAULT_BUILD_CLIENT_DIR ? await loadVariantUrls() : [];
+  const merged = [...stripped, ...variantUrls];
+
+  const xml = buildSitemapXml(merged, validation.origin, base);
+  const robots = buildRobotsTxt(validation.origin, base);
+  await writeFile(join(outputDir, "sitemap.xml"), xml, "utf8");
+  await writeFile(join(outputDir, "robots.txt"), robots, "utf8");
+
+  const locMatches = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)];
+  return { urlCount: locMatches.length };
 }
 
+function isCliEntry() {
+  const entry = process.argv[1];
+  if (entry === undefined) return false;
+  try {
+    return import.meta.url === pathToFileURL(entry).href;
+  } catch {
+    return false;
+  }
+}
 
+if (isCliEntry()) {
+  const origin = process.env.SITE_ORIGIN;
+  const basePath = process.env.SITE_BASE_PATH ?? "/";
+  generate({ origin, basePath })
+    .then(({ urlCount }) => {
+      process.stdout.write(`Sitemap written: ${urlCount} URLs\n`);
+    })
+    .catch((err) => {
+      process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+      process.exit(1);
+    });
+}

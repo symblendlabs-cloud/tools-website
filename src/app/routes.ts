@@ -6,6 +6,7 @@ export default [
   index("./routes/_index.tsx"),
   route("tools", "./routes/tools.tsx"),
   route("tools/:slug", "./routes/tool.tsx"),
+  route("tools/:slug/:variant", "./routes/tool-variant.tsx"),
   route("categories", "./routes/categories.tsx"),
   route("categories/:slug", "./routes/category.tsx"),
   route("guides", "./routes/guides.tsx"),

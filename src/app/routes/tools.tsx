@@ -38,7 +38,7 @@ Processing and data handling may vary by tool. No account is required."
           {tools.length === 0 ? (
             <EmptyState
               title="No tools available yet"
-              description="We are preparing the first set of tools. Check back soon — each new tool will appear here as it becomes available."
+              description="We are preparing the first set of tools. Check back soon ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â each new tool will appear here as it becomes available."
             />
           ) : (
             <ToolGrid tools={tools} />

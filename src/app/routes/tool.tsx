@@ -133,7 +133,12 @@ export default function ToolPage({ loaderData }: Route.ComponentProps) {
         <Breadcrumbs items={breadcrumbs} />
 
         <div className="mt-6">
-          <PageHeader title={tool.name} description={tool.description} />
+          <PageHeader
+            title={tool.name}
+            description={
+              tool.slug === "sql-to-nosql-query-translator" ? undefined : tool.description
+            }
+          />
         </div>
 
         <div className="mt-8">
